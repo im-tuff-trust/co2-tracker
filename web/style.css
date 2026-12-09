@@ -45,7 +45,12 @@ main { flex: 1; min-width: 0; padding: 40px 48px 60px; max-width: 1280px; }
   #sidebar nav { display: flex; flex-wrap: wrap; gap: 4px; }
   #sidebar nav a img { width: 26px; height: 26px; }
   main { padding: 20px 16px 40px; }
-  .two-col { flex-direction: column; }
+  .two-col { flex-direction: column; align-items: stretch; }
+  .two-col > div { width: 100% !important; }
+  .side { width: 100%; }
+  h1 { font-size: 1.8rem; }
+  .page-head img { width: 42px; height: 42px; }
+  #map { height: 380px; }
 }
 
 /* ---------- Page header ---------- */

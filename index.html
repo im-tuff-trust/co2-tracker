@@ -116,7 +116,6 @@ renderSidebar("Home");
     const label = (name, mt) => `<b>${esc(name)}</b><br>${mt ? fmt(mt) + " Mt CO₂" : "No separate data"}`;
 
     globe = window.globe = Globe()(el)        // window.globe: handy for debugging in the console
-      .width(el.clientWidth).height(560)
       .backgroundColor("#0b1020")
       .globeImageUrl("assets/blue_marble.jpg")          // NASA satellite photo
       // Countries: see-through colour on top of the satellite image
@@ -127,17 +126,74 @@ renderSidebar("Home");
       .polygonStrokeColor(() => "rgba(255,255,255,0.35)")
       .polygonAltitude(0.005)
       .polygonLabel(f => label(f.properties.name, co2By[f.properties.iso]))
-      .onPolygonClick(f => co2By[f.properties.iso] && (location.href = countryUrl(f.properties.iso)))
       // Small countries: dots
       .pointsData(small)
       .pointLat("lat").pointLng("lon").pointAltitude(0.01).pointRadius(0.45)
       .pointColor(s => s.has_data ? emissionColor(co2By[s.iso]) : "#b5b0a8")
-      .pointLabel(s => label(s.name, co2By[s.iso]))
-      .onPointClick(s => location.href = countryUrl(s.iso));
+      .pointLabel(s => label(s.name, co2By[s.iso]));
+    // Fit the globe to its box: full width, and square-ish on phones
+    const fit = () => {
+      const w = el.clientWidth, h = Math.min(560, Math.max(320, w));
+      el.style.height = h + "px";
+      globe.width(w).height(h);
+    };
+    fit();
+    window.addEventListener("resize", fit);
     globe.pointOfView({ lat: 25, lng: 10, altitude: 2.2 });
     globe.controls().autoRotate = true;                 // slow spin until you touch it
     globe.controls().autoRotateSpeed = 0.4;
-    el.addEventListener("pointerdown", () => globe.controls().autoRotate = false);
+
+    // Clicks and taps, handled ourselves. globe.gl decides "click or drag?" from
+    // whether the globe moved, and a spinning globe keeps drifting for a moment
+    // after you press, so it would treat many clicks as drags. Instead: if the
+    // pointer barely moved between press and release, it's a click. Turn that
+    // screen point into latitude/longitude and find what's there.
+    let pressedAt = null;
+    el.addEventListener("pointerdown", e => {
+      globe.controls().autoRotate = false;
+      pressedAt = [e.clientX, e.clientY];
+    });
+    el.addEventListener("pointerup", e => {
+      if (!pressedAt) return;
+      const moved = Math.hypot(e.clientX - pressedAt[0], e.clientY - pressedAt[1]);
+      pressedAt = null;
+      if (moved > 6) return;                              // a drag, not a click
+      const box = el.getBoundingClientRect();
+      const spot = globe.toGlobeCoords(e.clientX - box.left, e.clientY - box.top);
+      if (!spot) return;                                  // clicked space, not Earth
+      const iso = dotAt(spot.lat, spot.lng) || countryAt(shapes.features, spot.lat, spot.lng);
+      if (iso && (co2By[iso] || NO_SEPARATE_DATA[iso])) location.href = countryUrl(iso);
+    });
+
+    function dotAt(lat, lng) {                            // nearest dot within ~1.2°
+      let best = null, bestDist = 1.2;
+      for (const s of small) {
+        const d = Math.hypot(s.lat - lat, (s.lon - lng) * Math.cos(lat * Math.PI / 180));
+        if (d < bestDist) { best = s.iso; bestDist = d; }
+      }
+      return best;
+    }
+  }
+
+  // Which country contains this point? GeoJSON outlines are lists of [lng, lat]
+  // rings; a point is inside a ring if a line from it crosses the edge an odd
+  // number of times ("ray casting"). Rings after the first are holes.
+  function countryAt(features, lat, lng) {
+    const inRing = ring => {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i], [xj, yj] = ring[j];
+        if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    };
+    const inPolygon = rings => inRing(rings[0]) && !rings.slice(1).some(inRing);
+    for (const f of features) {
+      const g = f.geometry;
+      const polygons = g.type === "Polygon" ? [g.coordinates] : g.coordinates;   // MultiPolygon
+      if (polygons.some(inPolygon)) return f.properties.iso;
+    }
+    return null;
   }
 
   // ---------- 2D / 3D toggle (remembered in the browser) ----------
