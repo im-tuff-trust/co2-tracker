@@ -1,0 +1,9 @@
+# The site's look. Streamlit applies these colours to every button,
+# slider, link and chart automatically.
+[theme]
+primaryColor = "#d0502f"              # buttons, sliders, links
+backgroundColor = "#fbfaf7"           # page background (warm off-white)
+secondaryBackgroundColor = "#f1eee8"  # input boxes, sidebar
+textColor = "#1f2328"
+font = "sans serif"
+

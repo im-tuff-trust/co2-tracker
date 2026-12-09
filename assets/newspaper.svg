@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9e4da"/></linearGradient>
+  </defs>
+  <!-- Back page -->
+  <rect x="14" y="8" width="42" height="48" rx="3" fill="#d9d3c7" stroke="#8a8378" stroke-width="1"
+        transform="rotate(6 35 32)"/>
+  <!-- Front page -->
+  <rect x="8" y="9" width="42" height="48" rx="3" fill="url(#paper)" stroke="#6b6760" stroke-width="1.2"/>
+  <!-- Masthead -->
+  <rect x="13" y="14" width="32" height="6" rx="1.5" fill="#d0502f"/>
+  <!-- Little chart: emissions going down -->
+  <rect x="13" y="24" width="15" height="13" rx="1.5" fill="#e6f1fa" stroke="#2471b3" stroke-width="0.8"/>
+  <polyline points="15,27 19,29 22,28 26,34" fill="none" stroke="#2471b3" stroke-width="1.6"
+            stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Text lines -->
+  <g stroke="#9a948a" stroke-width="1.6" stroke-linecap="round">
+    <line x1="31" y1="25.5" x2="45" y2="25.5"/><line x1="31" y1="30" x2="45" y2="30"/>
+    <line x1="31" y1="34.5" x2="41" y2="34.5"/>
+    <line x1="13" y1="42" x2="45" y2="42"/><line x1="13" y1="46.5" x2="45" y2="46.5"/>
+    <line x1="13" y1="51" x2="35" y2="51"/>
+  </g>
+  <!-- Green leaf in the corner -->
+  <path d="M44 48 C44 42 50 39 55 40 C55 46 50 50 44 48 Z" fill="#6cc17a" stroke="#4e9a5c" stroke-width="1"/>
+  <path d="M45 47 L52 42" stroke="#4e9a5c" stroke-width="0.9" stroke-linecap="round"/>
+</svg>

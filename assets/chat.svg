@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="b1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fb3e8"/><stop offset="1" stop-color="#2471b3"/></linearGradient>
+    <linearGradient id="b2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ef8a5f"/><stop offset="1" stop-color="#c0442a"/></linearGradient>
+  </defs>
+  <!-- Back bubble (orange, pointing right) -->
+  <path d="M26 20 H54 A5 5 0 0 1 59 25 V41 A5 5 0 0 1 54 46 H52 L54 53 L45 46 H31
+           A5 5 0 0 1 26 41 Z" fill="url(#b2)" stroke="#8f2f1c" stroke-width="1"
+           stroke-linejoin="round"/>
+  <!-- Front bubble (blue, pointing left) -->
+  <path d="M10 9 H38 A5 5 0 0 1 43 14 V31 A5 5 0 0 1 38 36 H21 L11 44 L13 36 H10
+           A5 5 0 0 1 5 31 V14 A5 5 0 0 1 10 9 Z" fill="url(#b1)" stroke="#0d3a66"
+           stroke-width="1" stroke-linejoin="round"/>
+  <!-- Dots: someone typing -->
+  <g fill="#fff"><circle cx="15" cy="22.5" r="2.6"/><circle cx="24" cy="22.5" r="2.6"/>
+     <circle cx="33" cy="22.5" r="2.6"/></g>
+  <!-- Shine -->
+  <path d="M9 13 Q10 11 13 11 H30" stroke="#fff" stroke-opacity="0.45" stroke-width="2"
+        fill="none" stroke-linecap="round"/>
+</svg>

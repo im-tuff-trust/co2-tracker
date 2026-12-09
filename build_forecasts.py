@@ -3,7 +3,8 @@ using the data and forecast() from final_project.py.
 
     python build_forecasts.py
 
-Writes data/forecasts.json:
+Writes data/latest.csv (each country's latest year: total, sources, population)
+and data/forecasts.json:
     {"USA": {"name": "United States",
              "co2": {...forecast dict...},
              "sources": {"coal_co2": {...}, "oil_co2": {...}, ...}},
@@ -20,10 +21,20 @@ SOURCES = ["coal_co2", "oil_co2", "gas_co2", "cement_co2", "flaring_co2", "other
 MIN_YEARS = 12  # need enough history (since 2000) to fit a model
 
 
+def save_latest(countries_df):
+    """Latest year with CO2 data, per country: used by the leaderboard."""
+    cols = ["country", "iso_code", "year", "population", "co2"] + SOURCES
+    rows = countries_df[countries_df.co2.notna()].sort_values("year").groupby("iso_code").tail(1)
+    rows[cols].to_csv("data/latest.csv", index=False)
+    print(f"Saved {len(rows)} countries to data/latest.csv")
+
+
 def build():
     # Skip OWID's regions ("World", "Asia", ...): their codes start with OWID_
-    countries = co2[~co2.iso_code.str.startswith("OWID_")]
-    countries = countries[["iso_code", "country"]].drop_duplicates().values
+    real = co2[~co2.iso_code.str.startswith("OWID_")]
+    Path("data").mkdir(exist_ok=True)
+    save_latest(real)
+    countries = real[["iso_code", "country"]].drop_duplicates().values
 
     out = {}
     for i, (iso, name) in enumerate(countries, 1):

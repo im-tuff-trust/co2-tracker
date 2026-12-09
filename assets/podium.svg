@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ef8a5f"/><stop offset="1" stop-color="#c0442a"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fb3e8"/><stop offset="1" stop-color="#2471b3"/></linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fd69b"/><stop offset="1" stop-color="#4e9a5c"/></linearGradient>
+  </defs>
+  <!-- Star above first place -->
+  <path d="M32 5 L34.6 10.6 L40.7 11.3 L36.2 15.4 L37.4 21.4 L32 18.4 L26.6 21.4
+           L27.8 15.4 L23.3 11.3 L29.4 10.6 Z" fill="#f2b632" stroke="#c98d12" stroke-width="1"
+           stroke-linejoin="round"/>
+  <!-- Podium blocks: 2nd, 1st, 3rd -->
+  <rect x="6"  y="34" width="18" height="24" rx="2.5" fill="url(#blue)"  stroke="#0d3a66" stroke-width="1"/>
+  <rect x="23" y="25" width="18" height="33" rx="2.5" fill="url(#gold)"  stroke="#8f2f1c" stroke-width="1"/>
+  <rect x="40" y="40" width="18" height="18" rx="2.5" fill="url(#green)" stroke="#3a7646" stroke-width="1"/>
+  <!-- Numbers -->
+  <g font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="11" fill="#fff" text-anchor="middle">
+    <text x="15" y="47">2</text><text x="32" y="38">1</text><text x="49" y="52">3</text>
+  </g>
+  <!-- Shine -->
+  <rect x="8" y="36" width="4" height="18" rx="2" fill="#fff" opacity="0.25"/>
+  <rect x="25" y="27" width="4" height="27" rx="2" fill="#fff" opacity="0.25"/>
+  <rect x="42" y="42" width="4" height="12" rx="2" fill="#fff" opacity="0.25"/>
+</svg>

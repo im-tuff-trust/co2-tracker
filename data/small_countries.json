@@ -1,0 +1,366 @@
+[
+{
+"iso": "AND",
+"name": "Andorra",
+"lat": 42.547643,
+"lon": 1.539409,
+"has_data": true
+},
+{
+"iso": "AIA",
+"name": "Anguilla",
+"lat": 18.242979,
+"lon": -63.026361,
+"has_data": true
+},
+{
+"iso": "ATG",
+"name": "Antigua and Barbuda",
+"lat": 17.352249,
+"lon": -61.790612,
+"has_data": true
+},
+{
+"iso": "ABW",
+"name": "Aruba",
+"lat": 12.5174,
+"lon": -69.972795,
+"has_data": true
+},
+{
+"iso": "BHR",
+"name": "Bahrain",
+"lat": 26.055972,
+"lon": 50.554816,
+"has_data": true
+},
+{
+"iso": "BRB",
+"name": "Barbados",
+"lat": 13.163709,
+"lon": -59.568966,
+"has_data": true
+},
+{
+"iso": "BMU",
+"name": "Bermuda",
+"lat": 32.296592,
+"lon": -64.763573,
+"has_data": true
+},
+{
+"iso": "BES",
+"name": "Bonaire Sint Eustatius and Saba",
+"lat": 12.15,
+"lon": -68.27,
+"has_data": true
+},
+{
+"iso": "VGB",
+"name": "British Virgin Islands",
+"lat": 18.426606,
+"lon": -64.63661,
+"has_data": true
+},
+{
+"iso": "CPV",
+"name": "Cape Verde",
+"lat": 15.074761,
+"lon": -23.639434,
+"has_data": true
+},
+{
+"iso": "COM",
+"name": "Comoros",
+"lat": -11.727683,
+"lon": 43.318094,
+"has_data": true
+},
+{
+"iso": "COK",
+"name": "Cook Islands",
+"lat": -21.215993,
+"lon": -159.785675,
+"has_data": true
+},
+{
+"iso": "CUW",
+"name": "Curacao",
+"lat": 12.145039,
+"lon": -68.920578,
+"has_data": true
+},
+{
+"iso": "DMA",
+"name": "Dominica",
+"lat": 15.458829,
+"lon": -61.344958,
+"has_data": true
+},
+{
+"iso": "FRO",
+"name": "Faroe Islands",
+"lat": 62.185604,
+"lon": -7.058429,
+"has_data": true
+},
+{
+"iso": "GUF",
+"name": "French Guiana",
+"lat": 4.0,
+"lon": -53.0,
+"has_data": true
+},
+{
+"iso": "PYF",
+"name": "French Polynesia",
+"lat": -17.628081,
+"lon": -149.46157,
+"has_data": true
+},
+{
+"iso": "GRD",
+"name": "Grenada",
+"lat": 12.113156,
+"lon": -61.680461,
+"has_data": true
+},
+{
+"iso": "GLP",
+"name": "Guadeloupe",
+"lat": 16.25,
+"lon": -61.55,
+"has_data": true
+},
+{
+"iso": "HKG",
+"name": "Hong Kong",
+"lat": 22.448829,
+"lon": 114.097769,
+"has_data": true
+},
+{
+"iso": "KIR",
+"name": "Kiribati",
+"lat": 1.820437,
+"lon": -157.384577,
+"has_data": true
+},
+{
+"iso": "LIE",
+"name": "Liechtenstein",
+"lat": 47.111405,
+"lon": 9.559439,
+"has_data": true
+},
+{
+"iso": "MAC",
+"name": "Macao",
+"lat": 22.129735,
+"lon": 113.556038,
+"has_data": true
+},
+{
+"iso": "MDV",
+"name": "Maldives",
+"lat": 4.174441,
+"lon": 73.507554,
+"has_data": true
+},
+{
+"iso": "MLT",
+"name": "Malta",
+"lat": 35.892886,
+"lon": 14.433005,
+"has_data": true
+},
+{
+"iso": "MHL",
+"name": "Marshall Islands",
+"lat": 7.082568,
+"lon": 171.193609,
+"has_data": true
+},
+{
+"iso": "MTQ",
+"name": "Martinique",
+"lat": 14.64,
+"lon": -61.02,
+"has_data": true
+},
+{
+"iso": "MUS",
+"name": "Mauritius",
+"lat": -20.299506,
+"lon": 57.565848,
+"has_data": true
+},
+{
+"iso": "MYT",
+"name": "Mayotte",
+"lat": -12.83,
+"lon": 45.15,
+"has_data": true
+},
+{
+"iso": "FSM",
+"name": "Micronesia (country)",
+"lat": 6.887553,
+"lon": 158.234019,
+"has_data": true
+},
+{
+"iso": "MSR",
+"name": "Montserrat",
+"lat": 16.73717,
+"lon": -62.188252,
+"has_data": true
+},
+{
+"iso": "NRU",
+"name": "Nauru",
+"lat": -0.520261,
+"lon": 166.932644,
+"has_data": true
+},
+{
+"iso": "NIU",
+"name": "Niue",
+"lat": -19.045956,
+"lon": -169.862565,
+"has_data": true
+},
+{
+"iso": "PLW",
+"name": "Palau",
+"lat": 7.518252,
+"lon": 134.580157,
+"has_data": true
+},
+{
+"iso": "REU",
+"name": "Reunion",
+"lat": -21.11,
+"lon": 55.53,
+"has_data": true
+},
+{
+"iso": "SHN",
+"name": "Saint Helena",
+"lat": -15.950487,
+"lon": -5.71262,
+"has_data": true
+},
+{
+"iso": "KNA",
+"name": "Saint Kitts and Nevis",
+"lat": 17.336558,
+"lon": -62.757975,
+"has_data": true
+},
+{
+"iso": "LCA",
+"name": "Saint Lucia",
+"lat": 13.892371,
+"lon": -60.980094,
+"has_data": true
+},
+{
+"iso": "SPM",
+"name": "Saint Pierre and Miquelon",
+"lat": 47.040344,
+"lon": -56.332352,
+"has_data": true
+},
+{
+"iso": "VCT",
+"name": "Saint Vincent and the Grenadines",
+"lat": 13.0879,
+"lon": -61.3359,
+"has_data": true
+},
+{
+"iso": "WSM",
+"name": "Samoa",
+"lat": -13.639139,
+"lon": -172.438241,
+"has_data": true
+},
+{
+"iso": "STP",
+"name": "Sao Tome and Principe",
+"lat": 0.9709,
+"lon": 7.021,
+"has_data": true
+},
+{
+"iso": "SYC",
+"name": "Seychelles",
+"lat": -4.676659,
+"lon": 55.480175,
+"has_data": true
+},
+{
+"iso": "SGP",
+"name": "Singapore",
+"lat": 1.366587,
+"lon": 103.816925,
+"has_data": true
+},
+{
+"iso": "SXM",
+"name": "Sint Maarten (Dutch part)",
+"lat": 18.04088,
+"lon": -63.070133,
+"has_data": true
+},
+{
+"iso": "TON",
+"name": "Tonga",
+"lat": -21.210026,
+"lon": -175.163014,
+"has_data": true
+},
+{
+"iso": "TCA",
+"name": "Turks and Caicos Islands",
+"lat": 21.81663,
+"lon": -71.752704,
+"has_data": true
+},
+{
+"iso": "TUV",
+"name": "Tuvalu",
+"lat": -8.513717,
+"lon": 179.209587,
+"has_data": true
+},
+{
+"iso": "WLF",
+"name": "Wallis and Futuna",
+"lat": -14.286415,
+"lon": -178.137436,
+"has_data": true
+},
+{
+"iso": "MCO",
+"name": "Monaco",
+"lat": 43.739652,
+"lon": 7.398291,
+"has_data": false
+},
+{
+"iso": "SMR",
+"name": "San Marino",
+"lat": 43.933916,
+"lon": 12.441206,
+"has_data": false
+},
+{
+"iso": "VAT",
+"name": "Vatican City",
+"lat": 41.903323,
+"lon": 12.453418,
+"has_data": false
+}
+]
