@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Our Carbon Footprint</title>
+  <link rel="icon" href="assets/globe.png">
+  <link rel="stylesheet" href="web/style.css">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="web/common.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside id="sidebar"></aside>
+  <main id="page">
+    <a class="back" href="index.html">← World map</a>
+    <h1 id="name"></h1>
+    <p class="subtitle" id="rank"></p>
+    <div class="metrics" id="metrics"></div>
+    <div id="forecast-chart" style="height:380px"></div>
+
+    <h2>What if?</h2>
+    <p>Each source starts from its own forecast (business as usual). Move a slider to make
+       that source shrink or grow <b>faster than its trend</b>, by that many percent every
+       year. The chart at the top follows along.</p>
+    <div id="presets" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px"></div>
+    <div class="two-col">
+      <div style="width:300px" id="sliders"></div>
+      <div class="grow">
+        <div id="whatif-chart" style="height:420px"></div>
+        <div class="metrics" id="whatif-metrics"></div>
+      </div>
+    </div>
+    <p class="caption">Sources are forecast one by one, so their sum can differ a little from
+      the total forecast. The what-if line on the top chart scales the total forecast by the
+      same percentage. Forecast method: <code>final_project.py</code>.</p>
+  </main>
+</div>
+
+<script>
+renderSidebar(null);
+
+const PRESETS = {
+  "Business as usual": {},
+  "Coal phase-out": { coal_co2: -25 },
+  "Green cement": { cement_co2: -8 },
+  "Net-zero push": { coal_co2: -20, oil_co2: -8, gas_co2: -5, cement_co2: -6,
+                     flaring_co2: -15, other_industry_co2: -5 },
+};
+
+function metric(label, value, delta) {
+  // delta: a % change; going down is good, so it shows green
+  const d = delta == null ? "" :
+    `<span class="delta ${delta > 0 ? "up" : "down"}">${delta > 0 ? "↑" : "↓"} ${fmt(Math.abs(delta))}%</span>`;
+  return `<div class="card metric"><div class="label">${label}</div>
+          <div class="value">${value}</div>${d}</div>`;
+}
+
+(async function () {
+  const fc = await getJSON("data/forecasts.json");
+  const iso = (new URLSearchParams(location.search).get("iso") || "").toUpperCase();
+  const page = document.getElementById("page");
+
+  // ---------- Monaco, San Marino, Vatican ----------
+  if (NO_SEPARATE_DATA[iso]) {
+    const [name, host] = NO_SEPARATE_DATA[iso];
+    document.title = `${name} · Our Carbon Footprint`;
+    page.innerHTML = `<a class="back" href="index.html">← World map</a><h1>${name}</h1>
+      <p class="notice" style="margin-top:20px"><b>${name} has no separate CO₂ figures.</b>
+      Our World in Data counts its emissions as part of <b>${fc[host].name}</b>.</p>
+      <p><a class="btn" href="${countryUrl(host)}">See ${fc[host].name}'s forecast →</a></p>`;
+    return;
+  }
+  if (!fc[iso]) {
+    page.innerHTML = `<h1>Country not found</h1><p><a href="index.html">← Back to the world map</a></p>`;
+    return;
+  }
+
+  const entry = fc[iso], total = entry.co2, sources = entry.sources;
+  document.title = `${entry.name} · Our Carbon Footprint`;
+  document.getElementById("name").textContent = entry.name;
+
+  // Rank and share of the world
+  const latestAll = Object.entries(fc).map(([k, e]) => [k, e.co2.values.at(-1)])
+    .sort((a, b) => b[1] - a[1]);
+  const rank = latestAll.findIndex(([k]) => k === iso) + 1;
+  const share = total.values.at(-1) / latestAll.reduce((s, [, v]) => s + v, 0) * 100;
+  document.getElementById("rank").textContent =
+    `#${rank} emitter in the world · ${share >= 0.1 ? fmt(share) + "%" : "<0.1%"} of global fossil CO₂`;
+
+  const lastYear = total.years.at(-1), lastVal = total.values.at(-1);
+  const fYears = total.f_years, endYear = fYears.at(-1);
+
+  // ---------- Sliders and presets ----------
+  const rates = {};
+  const srcKeys = Object.keys(SOURCES).filter(s => sources[s]);
+  document.getElementById("sliders").innerHTML = srcKeys.map(s => `
+    <div class="slider-row">
+      <div class="top"><label for="r_${s}">${SOURCES[s][0]} (% per year)</label>
+        <span class="val" id="v_${s}">0</span></div>
+      <input type="range" id="r_${s}" min="-30" max="10" step="1" value="0">
+    </div>`).join("") || "<p class='notice'>Not enough data by source for this country.</p>";
+  srcKeys.forEach(s => {
+    rates[s] = 0;
+    document.getElementById(`r_${s}`).addEventListener("input", e => {
+      rates[s] = Number(e.target.value); update();
+    });
+  });
+  document.getElementById("presets").innerHTML = Object.keys(PRESETS)
+    .map(p => `<button data-preset="${p}">${p}</button>`).join("");
+  document.querySelectorAll("[data-preset]").forEach(btn => btn.onclick = () => {
+    const preset = PRESETS[btn.dataset.preset];
+    srcKeys.forEach(s => {
+      rates[s] = preset[s] || 0;
+      document.getElementById(`r_${s}`).value = rates[s];
+    });
+    update();
+  });
+
+  // ---------- Redraw everything (runs on every slider move) ----------
+  function update() {
+    srcKeys.forEach(s => document.getElementById(`v_${s}`).textContent =
+      (rates[s] > 0 ? "+" : "") + rates[s]);
+    const hasSources = srcKeys.length > 0;
+    const active = Object.values(rates).some(r => r !== 0);
+    const baseline = hasSources ? sumArrays(srcKeys.map(s => sources[s].forecast)) : null;
+    const scenario = hasSources ? applyScenario(sources, rates) : {};
+    const scenTotal = hasSources ? sumArrays(srcKeys.map(s => scenario[s])) : null;
+    // What-if line for the top chart: the total forecast, scaled by the same %
+    const whatIf = active ? total.forecast.map((v, i) => v * scenTotal[i] / baseline[i]) : null;
+
+    // Top metrics
+    const end = active ? whatIf.at(-1) : total.forecast.at(-1);
+    document.getElementById("metrics").innerHTML =
+      metric(`Emissions in ${lastYear}`, `${fmt(lastVal)} Mt`) +
+      metric(`${active ? "What-if" : "Forecast"} for ${endYear}`, `${fmt(end)} Mt`,
+             (end - lastVal) / lastVal * 100) +
+      metric("Likely range (80%)", `${fmt(total.low.at(-1), 0)} – ${fmt(total.high.at(-1), 0)} Mt`);
+
+    // Top chart: history, forecast, 80% range, what-if
+    const traces = [
+      { x: [...fYears, ...[...fYears].reverse()], y: [...total.high, ...[...total.low].reverse()],
+        fill: "toself", fillcolor: "rgba(208,80,47,0.15)", line: { width: 0 },
+        name: "80% range", hoverinfo: "skip" },
+      { x: total.years, y: total.values, name: "History", line: { color: "#333", width: 2 } },
+      { x: [lastYear, ...fYears], y: [lastVal, ...total.forecast], name: "Forecast",
+        mode: "lines", line: { color: "#d0502f", dash: "dash", width: 2 } },
+    ];
+    if (active) traces.push({ x: [lastYear, ...fYears], y: [lastVal, ...whatIf], name: "What-if",
+                              mode: "lines", line: { color: "#2e9e5b", width: 3 } });
+    Plotly.react("forecast-chart", traces,
+                 { ...PLOT_LAYOUT, yaxis: { title: { text: "Mt CO₂" } } }, PLOT_CONFIG);
+    if (!hasSources) return;
+
+    // What-if chart: one stacked band per source + business-as-usual line
+    Plotly.react("whatif-chart", [
+      ...srcKeys.map(s => ({ x: fYears, y: scenario[s], name: SOURCES[s][0], stackgroup: "one",
+                             line: { width: 0.5, color: SOURCES[s][1] } })),
+      { x: fYears, y: baseline, name: "Business as usual",
+        line: { color: "black", dash: "dash", width: 2 } },
+    ], { ...PLOT_LAYOUT, yaxis: { title: { text: "Mt CO₂" } } }, PLOT_CONFIG);
+
+    const saved = baseline.at(-1) - scenTotal.at(-1);
+    const avoided = baseline.reduce((s, v, i) => s + v - scenTotal[i], 0);
+    document.getElementById("whatif-metrics").innerHTML =
+      metric(`${endYear} emissions`, `${fmt(scenTotal.at(-1))} Mt`,
+             -saved / baseline.at(-1) * 100) +
+      metric(`Total avoided ${fYears[0]}–${endYear}`, `${fmt(avoided, 0)} Mt`);
+  }
+  update();
+})();
+</script>
+</body>
+</html>

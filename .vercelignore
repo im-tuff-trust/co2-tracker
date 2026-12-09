@@ -1,0 +1,6 @@
+# The website is the HTML/JS files plus data/, assets/, articles/ and api/.
+# The Python forecasting scripts run on your computer, not on Vercel.
+*.py
+requirements.txt
+__pycache__/
+dev-server.js

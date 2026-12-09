@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Community · Our Carbon Footprint</title>
+  <link rel="icon" href="assets/globe.png">
+  <link rel="stylesheet" href="web/style.css">
+  <script src="web/common.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside id="sidebar"></aside>
+  <main>
+    <div id="header"></div>
+    <div id="status"></div>
+
+    <details class="card" id="new-post" style="margin-bottom:20px">
+      <summary style="color:var(--text); margin:0"><b>Write a new post</b></summary>
+      <form id="post-form" style="margin-top:12px">
+        <label>Your name <input type="text" name="author" maxlength="40" placeholder="Anonymous"></label>
+        <label>Title <input type="text" name="title" maxlength="120" required></label>
+        <label>Message <textarea name="body" maxlength="5000" required></textarea></label>
+        <button class="primary" type="submit" style="margin-top:10px">Post</button>
+        <span id="post-msg" class="caption"></span>
+      </form>
+    </details>
+
+    <div id="posts"></div>
+  </main>
+</div>
+
+<script>
+renderSidebar("Community");
+document.getElementById("header").innerHTML =
+  pageHeader("chat", "Community", "Ask questions, share ideas, discuss the data. Be kind.");
+
+const when = iso => new Date(iso).toLocaleString(undefined,
+  { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+// Send a post or reply to the server (api/forum.js)
+async function send(payload) {
+  const r = await fetch("api/forum", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(out.error || "Could not post.");
+  return out;
+}
+
+// Everything people type goes through esc(), so it shows as text and can't
+// inject HTML or scripts into the page
+function postHTML(p) {
+  const replies = p.replies.map(r => `<div class="reply"><div class="meta"><b>${esc(r.author)}</b> ·
+      ${when(r.created_at)}</div><div class="body">${esc(r.body)}</div></div>`).join("");
+  return `<div class="card post">
+    <h3>${esc(p.title)}</h3>
+    <div class="meta">${esc(p.author)} · ${when(p.created_at)}</div>
+    <div class="body">${esc(p.body)}</div>
+    <details><summary>${p.replies.length} ${p.replies.length === 1 ? "reply" : "replies"}</summary>
+      ${replies}
+      <form class="reply-form" data-id="${p.id}" style="margin-top:10px">
+        <input type="text" name="author" maxlength="40" placeholder="Your name (optional)">
+        <textarea name="body" maxlength="5000" placeholder="Write a reply…" required style="margin-top:6px; min-height:70px"></textarea>
+        <button type="submit" style="margin-top:6px">Reply</button> <span class="caption msg"></span>
+      </form>
+    </details></div>`;
+}
+
+async function loadPosts() {
+  const r = await fetch("api/forum");
+  if (r.status === 503 || r.status === 404) {
+    // 503: no database connected yet. 404: the page is open without the server.
+    document.getElementById("status").innerHTML = `<p class="notice warn">The forum isn't connected
+      to a database yet, so posts can't be saved. (Site owner: connect Upstash Redis in the Vercel
+      dashboard, then redeploy.)</p>`;
+    document.getElementById("new-post").hidden = true;
+    return;
+  }
+  const { posts } = await r.json();
+  document.getElementById("posts").innerHTML = posts.length
+    ? posts.map(postHTML).join("") : `<p class="notice">No posts yet. Be the first!</p>`;
+  document.querySelectorAll(".reply-form").forEach(f => f.addEventListener("submit", async e => {
+    e.preventDefault();
+    try {
+      await send({ action: "reply", post_id: f.dataset.id, author: f.elements.author.value, body: f.elements.body.value });
+      await loadPosts();
+      document.querySelector(`.reply-form[data-id="${f.dataset.id}"]`).closest("details").open = true;
+    } catch (err) { f.querySelector(".msg").textContent = err.message; }
+  }));
+}
+
+document.getElementById("post-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, msg = document.getElementById("post-msg");
+  try {
+    await send({ action: "post", author: f.elements.author.value, title: f.elements.title.value, body: f.elements.body.value });
+    f.reset(); msg.textContent = "Posted!";
+    await loadPosts();
+  } catch (err) { msg.textContent = err.message; }
+});
+
+loadPosts();
+</script>
+</body>
+</html>

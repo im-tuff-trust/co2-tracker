@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leaderboard · Our Carbon Footprint</title>
+  <link rel="icon" href="assets/globe.png">
+  <link rel="stylesheet" href="web/style.css">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="web/common.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside id="sidebar"></aside>
+  <main>
+    <div id="header"></div>
+
+    <div class="card" style="display:flex; gap:32px; flex-wrap:wrap; margin-bottom:20px">
+      <div>
+        <div><b>Measure</b></div>
+        <label><input type="radio" name="measure" value="total" checked> Total</label>
+        <label><input type="radio" name="measure" value="pp"> Per person</label>
+        <div style="margin-top:8px"><label title="Per person, tiny oil states and islands fill the top spots">
+          <input type="checkbox" id="big"> Only countries over 1 million people</label></div>
+      </div>
+      <div>
+        <div><b>Sectors</b></div>
+        <div id="sectors" style="display:flex; gap:4px 16px; flex-wrap:wrap; max-width:420px"></div>
+      </div>
+      <div>
+        <div><b>Show top</b></div>
+        <select id="topn" style="width:90px"><option>10</option><option>20</option><option>50</option></select>
+      </div>
+    </div>
+
+    <div id="chart"></div>
+    <p class="caption">Click a row to open that country's page.</p>
+    <table><thead><tr><th>#</th><th>Country</th><th class="num" id="unit-head"></th></tr></thead>
+      <tbody id="rows"></tbody></table>
+  </main>
+</div>
+
+<script>
+renderSidebar("Leaderboard");
+
+(async function () {
+  const [rows, fc] = await Promise.all([getCSV("data/latest.csv"), getJSON("data/forecasts.json")]);
+  const data = rows.filter(r => fc[r.iso_code]);          // countries that have a page
+  const year = Math.max(...data.map(r => r.year));
+  document.getElementById("header").innerHTML =
+    pageHeader("podium", "Leaderboard", `Who emits the most fossil CO₂ (${year})?`);
+
+  document.getElementById("sectors").innerHTML = Object.entries(SOURCES).map(([k, [label]]) =>
+    `<label><input type="checkbox" name="sector" value="${k}" checked> ${label}</label>`).join("");
+
+  // Per person: switch "big countries only" on by default
+  document.querySelectorAll("[name=measure]").forEach(r => r.addEventListener("change", () => {
+    document.getElementById("big").checked = r.value === "pp"; draw(); }));
+  document.querySelectorAll("input, select").forEach(el => el.addEventListener("change", draw));
+
+  function draw() {
+    const perPerson = document.querySelector("[name=measure]:checked").value === "pp";
+    const big = document.getElementById("big").checked;
+    const cols = [...document.querySelectorAll("[name=sector]:checked")].map(c => c.value);
+    const topN = Number(document.getElementById("topn").value);
+    const unit = perPerson ? "t CO₂ per person" : "Mt CO₂";
+    document.getElementById("unit-head").textContent = unit;
+    if (!cols.length) {
+      document.getElementById("chart").innerHTML = "<p class='notice warn'>Pick at least one sector.</p>";
+      document.getElementById("rows").innerHTML = "";
+      return;
+    }
+
+    // Value per sector (missing = 0); per person: Mt -> tonnes is x 1,000,000, then / people
+    const ranked = data
+      .filter(r => !big || r.population >= 1e6)
+      .map(r => {
+        const parts = Object.fromEntries(cols.map(c =>
+          [c, (r[c] || 0) * (perPerson ? 1e6 / r.population : 1)]));
+        return { ...r, parts, value: Object.values(parts).reduce((a, b) => a + b, 0) };
+      })
+      .sort((a, b) => b.value - a.value).slice(0, topN);
+
+    Plotly.react("chart", cols.map(c => ({
+      type: "bar", orientation: "h", name: SOURCES[c][0], marker: { color: SOURCES[c][1] },
+      y: ranked.map(r => r.country), x: ranked.map(r => r.parts[c]),
+      hovertemplate: `%{y}: %{x:,.2f} ${unit}<extra>${SOURCES[c][0]}</extra>`,
+    })), {
+      ...PLOT_LAYOUT, barmode: "stack", hovermode: "closest", height: 120 + 28 * ranked.length,
+      yaxis: { autorange: "reversed", automargin: true }, xaxis: { title: { text: unit } },
+      margin: { l: 10, r: 10, t: 40, b: 40 },
+    }, PLOT_CONFIG);
+
+    document.getElementById("rows").innerHTML = ranked.map((r, i) =>
+      `<tr onclick="location.href='${countryUrl(r.iso_code)}'"><td>${i + 1}</td>
+        <td><a href="${countryUrl(r.iso_code)}">${esc(r.country)}</a></td>
+        <td class="num">${fmt(r.value, 2)}</td></tr>`).join("");
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

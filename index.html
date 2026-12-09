@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Our Carbon Footprint</title>
+  <link rel="icon" href="assets/globe.png">
+  <link rel="stylesheet" href="web/style.css">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="web/common.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside id="sidebar"></aside>
+  <main>
+    <div id="header"></div>
+    <div class="two-col">
+      <div class="grow">
+        <div class="toggle">
+          <button id="btn2d">2D map</button><button id="btn3d">3D globe</button>
+        </div>
+        <div id="map"></div>
+        <div id="globe" hidden></div>
+        <p class="caption" id="map-caption"></p>
+      </div>
+      <div class="side">
+        <label for="search">Find a country</label>
+        <input id="search" type="search" list="country-list" placeholder="Type a name…">
+        <datalist id="country-list"></datalist>
+        <h2 id="top-title"></h2>
+        <div id="top" class="stack"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+renderSidebar("Home");
+
+(async function () {
+  const [fc, small] = await Promise.all([
+    getJSON("data/forecasts.json"), getJSON("data/small_countries.json")]);
+
+  // One entry per country with its latest emissions
+  const latest = Object.entries(fc).map(([iso, e]) => ({
+    iso, name: e.name, year: e.co2.years.at(-1), co2: e.co2.values.at(-1) }));
+  const year = Math.max(...latest.map(d => d.year));
+  const co2By = Object.fromEntries(latest.map(d => [d.iso, d.co2]));
+
+  document.getElementById("header").innerHTML = pageHeader("globe", "Our Carbon Footprint",
+    `Where the world's carbon emissions are heading. Click any country to see its forecast
+     to ${year + 10} and test “what if?” scenarios.`);
+  document.getElementById("map-caption").textContent =
+    `Colour = fossil CO₂ emissions in ${year} (log scale). Small countries are dots. ` +
+    "Data: Our World in Data. Outlines: Natural Earth. Satellite image: NASA Blue Marble.";
+
+  // ---------- Search box and biggest emitters ----------
+  const byName = Object.fromEntries(latest.map(d => [d.name, d.iso]));
+  document.getElementById("country-list").innerHTML =
+    Object.keys(byName).sort().map(n => `<option value="${esc(n)}">`).join("");
+  document.getElementById("search").addEventListener("change", e => {
+    const iso = byName[e.target.value];
+    if (iso) location.href = countryUrl(iso);
+  });
+  document.getElementById("top-title").textContent = `Biggest emitters, ${year}`;
+  document.getElementById("top").innerHTML = [...latest].sort((a, b) => b.co2 - a.co2)
+    .slice(0, 10).map(d => `<a class="btn" href="${countryUrl(d.iso)}">${esc(d.name)} · ${fmt(d.co2, 0)} Mt</a>`)
+    .join("");
+
+  // ---------- 2D map (Plotly) ----------
+  function draw2D() {
+    const withData = small.filter(s => s.has_data), noData = small.filter(s => !s.has_data);
+    const colorbar = { title: "Mt CO₂", tickvals: [-1, 0, 1, 2, 3, 4], len: 0.6, thickness: 12,
+                       ticktext: ["0.1", "1", "10", "100", "1k", "10k"] };
+    Plotly.newPlot("map", [
+      { type: "choropleth", locations: latest.map(d => d.iso), z: latest.map(d => Math.log10(d.co2)),
+        zmin: LOG_MIN, zmax: LOG_MAX, colorscale: "OrRd", reversescale: false, colorbar,
+        text: latest.map(d => d.name), customdata: latest.map(d => d.co2),
+        hovertemplate: "<b>%{text}</b><br>%{customdata:,.1f} Mt CO₂<extra></extra>",
+        marker: { line: { color: "#ffffff", width: 0.4 } } },
+      // Countries too small to draw: dots on the same colour scale
+      { type: "scattergeo", lat: withData.map(s => s.lat), lon: withData.map(s => s.lon),
+        text: withData.map(s => s.name), customdata: withData.map(s => s.iso),
+        marker: { size: 7, color: withData.map(s => emissionColor(co2By[s.iso])),
+                  line: { color: "white", width: 1 } },
+        hovertemplate: "<b>%{text}</b><extra></extra>", showlegend: false },
+      { type: "scattergeo", lat: noData.map(s => s.lat), lon: noData.map(s => s.lon),
+        text: noData.map(s => s.name), customdata: noData.map(s => s.iso),
+        marker: { size: 7, color: "#b5b0a8", line: { color: "white", width: 1 } },
+        hovertemplate: "<b>%{text}</b><br>No separate data<extra></extra>", showlegend: false },
+    ], {
+      ...PLOT_LAYOUT, margin: { l: 0, r: 0, t: 0, b: 0 }, hovermode: "closest",
+      geo: { projection: { type: "natural earth" }, showframe: false, showcoastlines: false,
+             showland: true, landcolor: "#ece8e0", bgcolor: "rgba(0,0,0,0)" },
+    }, PLOT_CONFIG);
+
+    // Click: the choropleth gives a 'location', the dots carry the code in 'customdata'
+    document.getElementById("map").on("plotly_click", ev => {
+      const p = ev.points[0];
+      const iso = typeof p.customdata === "string" ? p.customdata : p.location;
+      if (iso) location.href = countryUrl(iso);
+    });
+  }
+
+  // ---------- 3D globe (globe.gl, loaded only when first needed) ----------
+  let globe = null;
+  async function draw3D() {
+    if (globe) return;
+    await new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/globe.gl@2.41.4/dist/globe.gl.min.js";
+      s.onload = ok; s.onerror = fail; document.head.append(s);
+    });
+    const shapes = await getJSON("data/countries.geojson");
+    const el = document.getElementById("globe");
+    const label = (name, mt) => `<b>${esc(name)}</b><br>${mt ? fmt(mt) + " Mt CO₂" : "No separate data"}`;
+
+    globe = window.globe = Globe()(el)        // window.globe: handy for debugging in the console
+      .width(el.clientWidth).height(560)
+      .backgroundColor("#0b1020")
+      .globeImageUrl("assets/blue_marble.jpg")          // NASA satellite photo
+      // Countries: see-through colour on top of the satellite image
+      .polygonsData(shapes.features)
+      .polygonCapColor(f => co2By[f.properties.iso] ? emissionColor(co2By[f.properties.iso], 0.6)
+                                                    : "rgba(181,176,168,0.35)")
+      .polygonSideColor(() => "rgba(0,0,0,0.2)")
+      .polygonStrokeColor(() => "rgba(255,255,255,0.35)")
+      .polygonAltitude(0.005)
+      .polygonLabel(f => label(f.properties.name, co2By[f.properties.iso]))
+      .onPolygonClick(f => co2By[f.properties.iso] && (location.href = countryUrl(f.properties.iso)))
+      // Small countries: dots
+      .pointsData(small)
+      .pointLat("lat").pointLng("lon").pointAltitude(0.01).pointRadius(0.45)
+      .pointColor(s => s.has_data ? emissionColor(co2By[s.iso]) : "#b5b0a8")
+      .pointLabel(s => label(s.name, co2By[s.iso]))
+      .onPointClick(s => location.href = countryUrl(s.iso));
+    globe.pointOfView({ lat: 25, lng: 10, altitude: 2.2 });
+    globe.controls().autoRotate = true;                 // slow spin until you touch it
+    globe.controls().autoRotateSpeed = 0.4;
+    el.addEventListener("pointerdown", () => globe.controls().autoRotate = false);
+  }
+
+  // ---------- 2D / 3D toggle (remembered in the browser) ----------
+  function show(mode) {
+    localStorage.setItem("mapView", mode);
+    document.getElementById("btn2d").classList.toggle("on", mode === "2d");
+    document.getElementById("btn3d").classList.toggle("on", mode === "3d");
+    document.getElementById("map").hidden = mode !== "2d";
+    document.getElementById("globe").hidden = mode !== "3d";
+    if (mode === "3d") draw3D(); else Plotly.Plots.resize("map");
+  }
+  document.getElementById("btn2d").onclick = () => show("2d");
+  document.getElementById("btn3d").onclick = () => show("3d");
+  draw2D();
+  show(localStorage.getItem("mapView") || "2d");
+})();
+</script>
+</body>
+</html>
