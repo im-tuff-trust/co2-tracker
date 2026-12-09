@@ -51,3 +51,10 @@ on the second, then add `"04-your-title"` to `articles/index.json`.
 Posts are stored in Upstash Redis. In the Vercel dashboard: **Storage → Create Database →
 Upstash (Redis) → connect it to this project**, then redeploy. Until then the Community page
 says the forum isn't connected.
+
+## Moderating the forum
+
+In the Vercel dashboard: **Settings → Environment Variables → add `FORUM_ADMIN_PASSWORD`**
+with a password only you know, then redeploy. On the Community page, click **Moderator** at the
+bottom, enter the password, and Delete buttons appear on every post and reply. The password is
+never in the code, so it isn't visible on GitHub.

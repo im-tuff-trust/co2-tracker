@@ -27,6 +27,7 @@
     </details>
 
     <div id="posts"></div>
+    <p class="caption" style="margin-top:30px"><a href="#" id="mod-link">Moderator</a></p>
   </main>
 </div>
 
@@ -47,12 +48,18 @@ async function send(payload) {
   return out;
 }
 
+// Moderators: the password is kept for this browser tab only (sessionStorage)
+// and sent with each delete; the server checks it every time.
+let modPassword = sessionStorage.getItem("modPassword");
+const delBtn = (attrs) => modPassword
+  ? `<button class="del" ${attrs} style="float:right; padding:2px 10px; font-size:0.85rem">Delete</button>` : "";
+
 // Everything people type goes through esc(), so it shows as text and can't
 // inject HTML or scripts into the page
 function postHTML(p) {
-  const replies = p.replies.map(r => `<div class="reply"><div class="meta"><b>${esc(r.author)}</b> ·
+  const replies = p.replies.map((r, i) => `<div class="reply">${delBtn(`data-post="${p.id}" data-reply="${i}"`)}<div class="meta"><b>${esc(r.author)}</b> ·
       ${when(r.created_at)}</div><div class="body">${esc(r.body)}</div></div>`).join("");
-  return `<div class="card post">
+  return `<div class="card post">${delBtn(`data-post="${p.id}"`)}
     <h3>${esc(p.title)}</h3>
     <div class="meta">${esc(p.author)} · ${when(p.created_at)}</div>
     <div class="body">${esc(p.body)}</div>
@@ -97,6 +104,35 @@ document.getElementById("post-form").addEventListener("submit", async e => {
     f.reset(); msg.textContent = "Posted!";
     await loadPosts();
   } catch (err) { msg.textContent = err.message; }
+});
+
+// ---------- Moderation ----------
+const modLink = document.getElementById("mod-link");
+modLink.textContent = modPassword ? "Moderator: signed in (sign out)" : "Moderator";
+modLink.addEventListener("click", async e => {
+  e.preventDefault();
+  if (modPassword) {                                   // sign out
+    sessionStorage.removeItem("modPassword"); location.reload(); return;
+  }
+  const pw = prompt("Moderator password");
+  if (!pw) return;
+  try {
+    await send({ action: "delete", password: pw, check_only: true });
+    sessionStorage.setItem("modPassword", pw); location.reload();
+  } catch (err) { alert(err.message); }
+});
+
+// One click handler for every Delete button ("event delegation")
+document.getElementById("posts").addEventListener("click", async e => {
+  const btn = e.target.closest("button.del");
+  if (!btn) return;
+  const isReply = btn.dataset.reply !== undefined;
+  if (!confirm(isReply ? "Delete this reply?" : "Delete this whole post and its replies?")) return;
+  try {
+    await send({ action: "delete", password: modPassword, post_id: btn.dataset.post,
+                 reply_index: isReply ? Number(btn.dataset.reply) : null });
+    await loadPosts();
+  } catch (err) { alert(err.message); }
 });
 
 loadPosts();
