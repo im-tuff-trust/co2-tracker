@@ -57,6 +57,10 @@ const countryUrl = iso => `country.html?iso=${encodeURIComponent(iso)}`;
 const ORRD = ["#fff7ec", "#fee8c8", "#fdd49e", "#fdbb84", "#fc8d59",
               "#ef6548", "#d7301f", "#b30000", "#7f0000"];
 const LOG_MIN = -1, LOG_MAX = 4;          // 0.1 Mt ... 10,000 Mt
+// The same scale written out for Plotly, as [position 0..1, colour] pairs.
+// (Plotly's JavaScript version has no built-in "OrRd"; given an unknown name
+// it silently uses its default red-blue scale.)
+const ORRD_PLOTLY = ORRD.map((c, i) => [i / (ORRD.length - 1), c]);
 
 function orrd(t) {                        // t from 0 to 1 -> [r, g, b]
   t = Math.min(1, Math.max(0, t)) * (ORRD.length - 1);

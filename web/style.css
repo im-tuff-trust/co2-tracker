@@ -50,7 +50,6 @@ main { flex: 1; min-width: 0; padding: 40px 48px 60px; max-width: 1280px; }
   .side { width: 100%; }
   h1 { font-size: 1.8rem; }
   .page-head img { width: 42px; height: 42px; }
-  #map { height: 380px; }
 }
 
 /* ---------- Page header ---------- */
@@ -109,7 +108,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .notice { background: #eef5fb; border: 1px solid #cfe3f3; border-radius: var(--radius); padding: 14px 18px; }
 .warn { background: #fdf3e2; border-color: #f2dcb2; }
-#map, #globe { width: 100%; height: 560px; }
+#map { width: 100%; aspect-ratio: 1.7; }          /* wide, like the map itself */
+#globe { width: 100%; height: 560px; }
 #globe { border-radius: var(--radius); overflow: hidden; background: #0b1020; }
 .article-body { max-width: 760px; }
 .article-body table { margin: 1rem 0; }

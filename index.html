@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Our Carbon Footprint</title>
   <link rel="icon" href="assets/globe.png">
+  <!-- What link previews show (chat apps, social media, search results) -->
+  <meta name="description" content="Every country's CO₂ emissions on a clickable map and 3D globe, forecast to 2035, with “what if?” scenarios for coal, oil, gas and cement.">
+  <meta property="og:site_name" content="Our Carbon Footprint">
+  <meta property="og:title" content="Our Carbon Footprint">
+  <meta property="og:description" content="Every country's CO₂ emissions on a clickable map and 3D globe, forecast to 2035, with “what if?” scenarios for coal, oil, gas and cement.">
+  <meta property="og:image" content="https://ourcarbonfootprint.vercel.app/assets/og-image.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#d0502f">
   <link rel="stylesheet" href="web/style.css">
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <script src="web/common.js"></script>
@@ -74,7 +83,7 @@ renderSidebar("Home");
                        ticktext: ["0.1", "1", "10", "100", "1k", "10k"] };
     Plotly.newPlot("map", [
       { type: "choropleth", locations: latest.map(d => d.iso), z: latest.map(d => Math.log10(d.co2)),
-        zmin: LOG_MIN, zmax: LOG_MAX, colorscale: "OrRd", reversescale: false, colorbar,
+        zmin: LOG_MIN, zmax: LOG_MAX, colorscale: ORRD_PLOTLY, colorbar,
         text: latest.map(d => d.name), customdata: latest.map(d => d.co2),
         hovertemplate: "<b>%{text}</b><br>%{customdata:,.1f} Mt CO₂<extra></extra>",
         marker: { line: { color: "#ffffff", width: 0.4 } } },
@@ -90,7 +99,8 @@ renderSidebar("Home");
         hovertemplate: "<b>%{text}</b><br>No separate data<extra></extra>", showlegend: false },
     ], {
       ...PLOT_LAYOUT, margin: { l: 0, r: 0, t: 0, b: 0 }, hovermode: "closest",
-      geo: { projection: { type: "natural earth" }, showframe: false, showcoastlines: false,
+      geo: { projection: { type: "natural earth" }, lataxis: { range: [-58, 85] },   // skip Antarctica
+             showframe: false, showcoastlines: false,
              showland: true, landcolor: "#ece8e0", bgcolor: "rgba(0,0,0,0)" },
     }, PLOT_CONFIG);
 
