@@ -91,7 +91,7 @@ renderSidebar("Home");
   let borders = null, loadingBorders = null;      // loaded the first time the slider goes back
   function loadBorders() {
     loadingBorders ??= getJSON("data/history_borders.json").then(d => {
-      borders = d.features.map((u, i) => ({ ...u, id: "h" + i, area: areaKm2(u.geometry) }));
+      borders = d.features.map((u, i) => ({ ...u, id: "h" + i }));
       for (const u of borders)                      // the same object every time, for the globe
         u.feature = { type: "Feature", properties: { iso: u.id }, geometry: u.geometry };
       showYear(shownYear);
@@ -180,17 +180,7 @@ renderSidebar("Home");
   // ---------- 2D map (Plotly) ----------
   // Border lines: dark; thick around big countries, thin around small ones, so
   // packed areas (Europe, the Caribbean, the Balkans) don't turn into black blots
-  const BORDER = 1.4;              // widest line, in pixels: countries of 3 million km² or more
-  const BORDER_MIN = 0.25;         // thinnest: countries of 20,000 km² or less
-  const BORDER_INSIDE = 0.5;       // the most a line inside one empire gets
-  const sizeOf = {};               // id -> area in km² (today's countries; units get theirs on load)
-  for (const f of (await todayShapes).features) sizeOf[f.properties.iso] = areaKm2(f.geometry);
-  function borderWidth(id) {
-    const km2 = sizeOf[id] ?? unitOf[id]?.area ?? 0;
-    const k = Math.min(1, Math.max(0, (Math.log10(km2 || 1) - 4.3) / (6.5 - 4.3)));   // 0 small .. 1 big
-    const w = BORDER_MIN + (BORDER - BORDER_MIN) * k;
-    return partOf[id] ? Math.min(w, BORDER_INSIDE) : w;
-  }
+  const BORDER = 0.6;              // every border line is this wide, in pixels
   function draw2D() {
     const noData = small.filter(s => !s.has_data);
     const colorbar = { title: t("unit.mt"), tickvals: [-1, 0, 1, 2, 3, 4], len: 0.6, thickness: 12,
@@ -199,7 +189,7 @@ renderSidebar("Home");
     Plotly.newPlot("map", [
       { type: "choropleth", locations: mapIsos, ...mapValues(),
         zmin: LOG_MIN, zmax: LOG_MAX, colorscale: ORRD_PLOTLY, colorbar,
-        hovertemplate: "%{text}<extra></extra>", marker: { line: { color: cssVar("--map-border"), width: BORDER_MIN } } },
+        hovertemplate: "%{text}<extra></extra>", marker: { line: { color: cssVar("--map-border"), width: BORDER } } },
       // Countries too small to draw: dots on the same colour scale
       { type: "scattergeo", lat: withData.map(s => s.lat), lon: withData.map(s => s.lon),
         customdata: withData.map(s => s.iso), ...dotValues(),
@@ -212,7 +202,7 @@ renderSidebar("Home");
       { type: "choropleth", geojson: { type: "FeatureCollection", features: [] }, locations: [], z: [],
         featureidkey: "properties.iso", zmin: LOG_MIN, zmax: LOG_MAX, colorscale: ORRD_PLOTLY,
         showscale: false, visible: false,
-        hovertemplate: "%{text}<extra></extra>", marker: { line: { color: cssVar("--map-border"), width: BORDER_MIN } } },
+        hovertemplate: "%{text}<extra></extra>", marker: { line: { color: cssVar("--map-border"), width: BORDER } } },
     ], {
       ...PLOT_LAYOUT, margin: { l: 0, r: 0, t: 0, b: 0 }, hovermode: "closest",
       geo: { projection: { type: "natural earth" }, lataxis: { range: [-58, 85] },   // skip Antarctica
@@ -233,12 +223,11 @@ renderSidebar("Home");
   function mapValues() {
     // Dark borders everywhere: thick between countries, thinner inside an empire
     return { z: ids.map(id => co2By[id] ? Math.log10(co2By[id]) : null),
-             text: ids.map(id => hoverText(id)),
-             "marker.line.width": ids.map(borderWidth) };
+             text: ids.map(id => hoverText(id)) };
   }
   function dotValues() {
     return { text: withData.map(s => hoverText(s.iso, s.name)),
-             marker: { size: 7, line: { color: cssVar("--map-border"), width: 1.5 },
+             marker: { size: 7, line: { color: cssVar("--map-border"), width: BORDER },
                        color: withData.map(s => co2By[s.iso] ? emissionColor(co2By[s.iso]) : "#b5b0a8") } };
   }
   // The globe's colours: new functions each time, so globe.gl knows to repaint
@@ -246,7 +235,7 @@ renderSidebar("Home");
                                                 : "rgba(181,176,168,0.35)";
   const pointColor = s => co2By[s.iso] ? emissionColor(co2By[s.iso]) : "#b5b0a8";
   // Globe borders: dark lines, plus raised countries with dark sides, so the borders read as thick
-  const strokeColor = f => partOf[f.properties.iso] ? "rgba(0,0,0,0.35)" : "rgba(0,0,0,0.95)";
+  const strokeColor = () => "rgba(0,0,0,0.95)";
   const polygonLabel = f => hoverText(f.properties.iso, f.properties.name);
   let countryShapes = [];
   const globeShapes = () => historyMode(shownYear) ? ids.map(id => unitOf[id].feature) : countryShapes;
@@ -274,7 +263,7 @@ renderSidebar("Home");
         Plotly.restyle("map", { geojson: [{ type: "FeatureCollection", features: ids.map(id => unitOf[id].feature) }],
                                 locations: [ids] }, [3]);
       }
-      Plotly.restyle("map", { z: [v.z], text: [v.text], "marker.line.width": [v["marker.line.width"]] }, [trace]);
+      Plotly.restyle("map", { z: [v.z], text: [v.text] }, [trace]);
       if (!hm) {
         const d = dotValues();
         Plotly.restyle("map", { text: [d.text], "marker.color": [d.marker.color] }, [1]);
@@ -327,8 +316,8 @@ renderSidebar("Home");
       .polygonCapColor(capColor)
       .polygonSideColor(() => "rgba(0,0,0,0.85)")
       .polygonStrokeColor(strokeColor)
-      // Raised countries with dark sides make thick borders; less raised when small
-      .polygonAltitude(f => 0.004 + 0.008 * Math.min(1, borderWidth(f.properties.iso) / BORDER))
+      // Slightly raised countries with dark sides draw the borders, the same for all
+      .polygonAltitude(0.005)
       .polygonLabel(polygonLabel)
       // Small countries: dots
       .pointsData(small)
