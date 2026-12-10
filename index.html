@@ -177,7 +177,7 @@ renderSidebar("Home");
       if (shownYear >= lastYear) return stop();
       slider.value = shownYear + 1;
       showYear(shownYear + 1);
-    }, 180);
+    }, Math.max(40, 25000 / (lastYear - firstYear)));   // the whole timeline in about 25 seconds
   };
   stop();
 

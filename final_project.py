@@ -12,7 +12,7 @@ import pandas as pd, numpy as np, matplotlib.pyplot as plt
 
 url = 'https://raw.githubusercontent.com/owid/co2-data/master/owid-co2-data.csv'
 co2 = pd.read_csv(url)
-co2 = co2[co2.iso_code.notna() & (co2.year >= 1960)]
+co2 = co2[co2.iso_code.notna() & (co2.year >= 1750)]   # all of OWID's history (it starts in 1750); forecast() only uses 2000 onwards
 if __name__ == "__main__":   # experiments: run only when this file is run directly, not when the app imports it
     print(co2)
 

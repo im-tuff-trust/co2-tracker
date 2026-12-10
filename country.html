@@ -62,6 +62,7 @@ const PRESETS = {
 };
 
 const MT = t("unit.mtShort");
+const CHART_FROM = 1960;          // the top chart starts here (history goes back to 1750)
 
 function metric(label, value, delta) {
   // delta: a % change; going down is good, so it shows green
@@ -189,8 +190,11 @@ function metric(label, value, delta) {
     ];
     if (active) traces.push({ x: [lastYear, ...fYears], y: [lastVal, ...whatIf], name: t("chart.whatIf"),
                               mode: "lines", line: { color: cssVar("--good"), width: 3 } });
+    // Open on 1960 onwards so the forecast is easy to see; zoom out (double-click) for the rest
+    const from = Math.max(total.years[0], CHART_FROM);
     Plotly.react("forecast-chart", traces,
-                 { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") } } }, PLOT_CONFIG);
+                 { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") } },
+                   xaxis: { range: [from, endYear] } }, PLOT_CONFIG);
     if (!hasSources) return;
 
     // What-if chart: one stacked band per source + business-as-usual line
