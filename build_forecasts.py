@@ -8,7 +8,8 @@ and the forecasts in two sizes, so pages only download what they need:
     data/summary.json      every country: name, history and total forecast (map, leaderboard)
     data/country/USA.json  one country in full, sources too (country page):
         {"name": "United States", "co2": {...forecast dict...},
-         "sources": {"coal_co2": {...}, "oil_co2": {...}, ...}}
+         "sources": {"coal_co2": {...}, "oil_co2": {...}, ...},
+         "population": {"years": [...], "values": [...]}}
 """
 import json
 import warnings
@@ -42,6 +43,9 @@ def build():
         if (total.index >= 2000).sum() < MIN_YEARS:
             continue
         entry = {"name": name, "co2": forecast(total), "sources": {}}
+        # Population by year (for "per person" on the Compare page)
+        pop = co2[co2.country == name].set_index("year").population.dropna()
+        entry["population"] = {"years": pop.index.astype(int).tolist(), "values": pop.astype(int).tolist()}
         for src in SOURCES:
             s = get_series(name, src)
             if (s.index >= 2000).sum() >= MIN_YEARS and s.index.max() == total.index.max():

@@ -31,11 +31,29 @@
     </div>
     <p class="caption" id="msg"></p>
 
-    <div class="toggle">
-      <button id="mode-abs" data-i18n="cmp.abs"></button><button id="mode-index"></button>
+    <div class="card" style="display:flex; gap:28px; flex-wrap:wrap; margin-bottom:16px">
+      <div>
+        <div><b data-i18n="lb.measure"></b></div>
+        <label><input type="radio" name="measure" value="total" checked> <span data-i18n="lb.total"></span></label>
+        <label><input type="radio" name="measure" value="pp"> <span data-i18n="lb.pp"></span></label>
+      </div>
+      <div>
+        <div><b data-i18n="cmp.show"></b></div>
+        <label><input type="radio" name="mode" value="abs" checked> <span data-i18n="cmp.actual"></span></label>
+        <label><input type="radio" name="mode" value="index"> <span id="mode-index"></span></label>
+      </div>
+      <div>
+        <div><b data-i18n="lb.sectors"></b></div>
+        <div id="sectors" style="display:flex; gap:4px 16px; flex-wrap:wrap; max-width:420px"></div>
+      </div>
     </div>
-    <div id="chart" style="height:440px"></div>
-    <p class="caption" data-i18n="cmp.caption"></p>
+
+    <div class="share-row">
+      <span class="caption" data-i18n="cmp.zoom"></span>
+      <span id="zoom" style="display:flex; gap:6px; flex-wrap:wrap"></span>
+    </div>
+    <div id="chart" style="height:460px"></div>
+    <p class="caption" id="cmp-caption"></p>
 
     <table>
       <thead><tr><th data-i18n="lb.country"></th><th class="num" id="h-last"></th>
@@ -51,6 +69,7 @@ renderSidebar("Compare");
 const MAX = 4;
 const COLORS = ["#d0502f", "#3b82c4", "#2e9e5b", "#7a5ea8"];   // one per country, in order
 const INDEX_YEAR = 2000;          // "change since" compares every year with this one
+const ZOOMS = [1750, 1900, 1950, 2000];   // quick zoom buttons: "from this year"
 
 (async function () {
   const [fc] = await Promise.all([getJSON("data/summary.json"), loadCountryNames()]);
@@ -61,16 +80,23 @@ const INDEX_YEAR = 2000;          // "change since" compares every year with thi
   document.getElementById("header").innerHTML =
     pageHeader("compare", t("nav.compare"), t("cmp.subtitle", { n: MAX, year: endYear }));
   document.getElementById("mode-index").textContent = t("cmp.index", { year: INDEX_YEAR });
-  document.getElementById("h-last").textContent = `${lastYear} (${t("unit.mtShort")})`;
-  document.getElementById("h-end").textContent = `${endYear} (${t("unit.mtShort")})`;
   document.getElementById("h-change").textContent = t("cmp.change", { year: endYear });
+  document.getElementById("sectors").innerHTML = Object.entries(SOURCES).map(([k, [label]]) =>
+    `<label><input type="checkbox" name="sector" value="${k}" checked> ${label}</label>`).join("");
 
   // ---------- Which countries? From the address (?c=CHN,USA), else three big ones ----------
-  const fromLink = new URLSearchParams(location.search).get("c");
-  let chosen = (fromLink ?? "CHN,USA,IND").toUpperCase().split(",")
-    .filter(iso => fc[iso]).slice(0, MAX);
-  chosen = [...new Set(chosen)];
-  let mode = "abs";
+  const params = new URLSearchParams(location.search);
+  let chosen = [...new Set((params.get("c") ?? "CHN,USA,IND").toUpperCase().split(",")
+    .filter(iso => fc[iso]))].slice(0, MAX);
+  if (params.get("pp") === "1") document.querySelector("[name=measure][value=pp]").checked = true;
+  if (params.get("index") === "1") document.querySelector("[name=mode][value=index]").checked = true;
+  if (params.get("s")) {                            // sectors, e.g. s=coal,oil
+    const want = params.get("s").split(",").map(x => x + "_co2");
+    document.querySelectorAll("[name=sector]").forEach(c => c.checked = want.includes(c.value));
+  }
+
+  // Each country's full data (sources, population): data/country/XXX.json, loaded when needed
+  const detail = iso => getJSON(`data/country/${iso}.json`);
 
   // Search box: translated and English names both work
   const byName = {};
@@ -89,65 +115,142 @@ const INDEX_YEAR = 2000;          // "change since" compares every year with thi
     chosen.push(iso);
     draw();
   });
-
-  // Remove buttons on the chips (one listener for all of them)
   document.getElementById("chips").addEventListener("click", e => {
     const btn = e.target.closest("[data-remove]");
     if (!btn) return;
     chosen = chosen.filter(iso => iso !== btn.dataset.remove);
     draw();
   });
+  document.querySelectorAll("main input[type=radio], main input[type=checkbox]")
+    .forEach(el => el.addEventListener("change", draw));
 
-  for (const m of ["abs", "index"])
-    document.getElementById(`mode-${m}`).onclick = () => { mode = m; draw(); };
+  // ---------- Zoom: quick buttons, plus drag on the chart or the slider under it ----------
+  let xRange = null;                                // null = everything
+  document.getElementById("zoom").innerHTML =
+    ZOOMS.map(y => `<button data-from="${y}">${t("cmp.from", { year: y })}</button>`).join("");
+  document.getElementById("zoom").addEventListener("click", e => {
+    const b = e.target.closest("[data-from]");
+    if (!b) return;
+    xRange = [Number(b.dataset.from), endYear + 0.5];
+    Plotly.relayout("chart", { "xaxis.range": xRange, "yaxis.autorange": true });
+  });
+
+  // ---------- One country's line: chosen sectors, total or per person ----------
+  // Returns { years, values, f_years, forecast } in the chosen unit
+  function series(d, sectors, perPerson) {
+    const all = sectors.length === Object.keys(SOURCES).length;
+    let years, values, fYears = d.co2.f_years, fcast;
+    if (all) {                                      // every sector = the total
+      ({ years, values } = d.co2); fcast = d.co2.forecast;
+    } else {                                        // add up the chosen sectors, year by year
+      const byYear = {};
+      for (const s of sectors) {
+        const src = d.sources[s];
+        if (!src) continue;                         // too little data for this sector
+        src.years.forEach((y, i) => byYear[y] = (byYear[y] || 0) + src.values[i]);
+      }
+      years = Object.keys(byYear).map(Number).sort((a, b) => a - b);
+      values = years.map(y => byYear[y]);
+      fcast = fYears.map((_, i) => sectors.reduce((sum, s) => sum + (d.sources[s]?.forecast[i] || 0), 0));
+    }
+    if (perPerson) {                                // Mt -> tonnes, then / people
+      const pop = populationOf(d);
+      const last = pop(d.co2.years.at(-1));         // no population forecast: keep the latest
+      const keep = years.map((y, i) => [y, values[i], pop(y)]).filter(([, , p]) => p);
+      years = keep.map(k => k[0]);
+      values = keep.map(([, v, p]) => v * 1e6 / p);
+      fcast = fcast.map(v => v * 1e6 / last);
+    }
+    return { years, values, f_years: fYears, forecast: fcast };
+  }
+  // Population in any year: the figure for that year, or a straight line between the nearest two
+  function populationOf(d) {
+    const ys = d.population.years, vs = d.population.values;
+    return y => {
+      if (y < ys[0] || y > ys.at(-1)) return y > ys.at(-1) ? vs.at(-1) : null;
+      const i = ys.findIndex(v => v >= y);
+      if (ys[i] === y) return vs[i];
+      const f = (y - ys[i - 1]) / (ys[i] - ys[i - 1]);
+      return vs[i - 1] + (vs[i] - vs[i - 1]) * f;
+    };
+  }
 
   // ---------- Draw ----------
-  function draw() {
-    document.getElementById("msg").textContent = chosen.length ? "" : t("cmp.empty");
-    history.replaceState(null, "", `?c=${chosen.join(",")}`);   // shareable address
-    document.getElementById("mode-abs").classList.toggle("on", mode === "abs");
-    document.getElementById("mode-index").classList.toggle("on", mode === "index");
+  async function draw() {
+    const perPerson = document.querySelector("[name=measure]:checked").value === "pp";
+    const mode = document.querySelector("[name=mode]:checked").value;
+    const sectors = [...document.querySelectorAll("[name=sector]:checked")].map(c => c.value);
+    const unit = perPerson ? t("unit.pp") : t("unit.mt");
+    const digits = perPerson ? 2 : 1;
 
+    // Shareable address
+    const q = new URLSearchParams({ c: chosen.join(",") });
+    if (perPerson) q.set("pp", "1");
+    if (mode === "index") q.set("index", "1");
+    if (sectors.length < Object.keys(SOURCES).length) q.set("s", sectors.map(s => s.replace(/_co2$/, "")).join(","));
+    history.replaceState(null, "", "?" + q);
+
+    document.getElementById("msg").textContent =
+      !chosen.length ? t("cmp.empty") : !sectors.length ? t("lb.pick") : "";
     document.getElementById("chips").innerHTML = chosen.map((iso, i) => `
       <span class="chip"><span class="dot" style="background:${COLORS[i]}"></span>
         <a href="${countryUrl(iso)}">${esc(nameOf(iso))}</a>
         <button data-remove="${iso}" title="${t("cmp.remove")}" aria-label="${t("cmp.remove")}">×</button></span>`).join("");
+    document.getElementById("h-last").textContent = `${lastYear} (${perPerson ? t("unit.tShort") : t("unit.mtShort")})`;
+    document.getElementById("h-end").textContent = `${endYear} (${perPerson ? t("unit.tShort") : t("unit.mtShort")})`;
+    document.getElementById("cmp-caption").textContent =
+      t("cmp.caption") + (perPerson ? " " + t("cmp.ppNote", { year: lastYear }) : "") +
+      (sectors.length < Object.keys(SOURCES).length ? " " + t("cmp.sectorNote") : "");
 
-    // In "change since 2000" mode every value is divided by that year's value, times 100
-    const scale = e => {
+    const data = await Promise.all(chosen.map(detail));
+    const lines = sectors.length ? data.map(d => series(d, sectors, perPerson)) : [];
+
+    // "Change since 2000": every value divided by that year's value, times 100
+    const scale = s => {
       if (mode === "abs") return 1;
-      const i = e.years.indexOf(INDEX_YEAR);
-      return i >= 0 ? 100 / e.values[i] : null;
+      const i = s.years.indexOf(INDEX_YEAR);
+      return i >= 0 && s.values[i] ? 100 / s.values[i] : null;
     };
-    const traces = chosen.flatMap((iso, i) => {
-      const e = fc[iso], k = scale(e), name = nameOf(iso);
-      if (k == null) return [];
+    const traces = lines.flatMap((s, i) => {
+      const k = scale(s), name = nameOf(chosen[i]);
+      if (k == null || !s.years.length) return [];
       return [
-        { x: e.years, y: e.values.map(v => v * k), name, legendgroup: iso, mode: "lines",
+        { x: s.years, y: s.values.map(v => v * k), name, legendgroup: chosen[i], mode: "lines",
           line: { color: COLORS[i], width: 2.5 } },
-        { x: [e.years.at(-1), ...e.f_years], y: [e.values.at(-1), ...e.forecast].map(v => v * k),
-          name, legendgroup: iso, showlegend: false, mode: "lines", line: { color: COLORS[i], width: 2.5, dash: "dash" } },
+        { x: [s.years.at(-1), ...s.f_years], y: [s.values.at(-1), ...s.forecast].map(v => v * k),
+          name, legendgroup: chosen[i], showlegend: false, mode: "lines",
+          line: { color: COLORS[i], width: 2.5, dash: "dash" } },
       ];
     });
-    const yTitle = mode === "abs" ? t("unit.mt") : t("cmp.indexAxis", { year: INDEX_YEAR });
+    const yTitle = mode === "abs" ? unit : t("cmp.indexAxis", { year: INDEX_YEAR });
     Plotly.react("chart", traces, {
-      ...PLOT_LAYOUT, yaxis: { title: { text: yTitle }, rangemode: "tozero" },
+      ...PLOT_LAYOUT, yaxis: { title: { text: yTitle }, rangemode: "tozero", fixedrange: false },
+      // The slider under the chart: drag its ends to zoom in on some years
+      xaxis: { rangeslider: { thickness: 0.08, bgcolor: cssVar("--panel") }, ...(xRange ? { range: xRange } : {}) },
       shapes: [{ type: "line", x0: lastYear, x1: lastYear, yref: "paper", y0: 0, y1: 1,
                  line: { color: cssVar("--muted"), width: 1, dash: "dot" } }],
-    }, PLOT_CONFIG);
+      uirevision: "keep",                         // keep the zoom when the data changes
+    }, { ...PLOT_CONFIG, scrollZoom: true });
 
-    document.getElementById("rows").innerHTML = chosen.map((iso, i) => {
-      const e = fc[iso], last = e.values.at(-1), end = e.forecast.at(-1);
+    document.getElementById("rows").innerHTML = lines.map((s, i) => {
+      const iso = chosen[i], last = s.values.at(-1), end = s.forecast.at(-1);
+      if (last == null) return "";
       const change = (end - last) / last * 100;
       return `<tr onclick="location.href='${countryUrl(iso)}'">
         <td><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${COLORS[i]}"></span>
             ${esc(nameOf(iso))}</td>
-        <td class="num">${fmt(last)}</td><td class="num">${fmt(end)}</td>
+        <td class="num">${fmt(last, digits)}</td><td class="num">${fmt(end, digits)}</td>
         <td class="num"><span class="delta ${change > 0 ? "up" : "down"}" style="font-size:0.9rem">
           ${change > 0 ? "↑" : "↓"} ${fmt(Math.abs(change))}%</span></td></tr>`;
     }).join("");
   }
-  draw();
+  await draw();
+  // Any zoom by hand (drag, scroll, slider, double-click to reset) is remembered
+  document.getElementById("chart").on("plotly_relayout", ev => {
+    if (ev["xaxis.autorange"]) xRange = null;
+    else if (ev["xaxis.range"]) xRange = ev["xaxis.range"];
+    else if (ev["xaxis.range[0]"] != null) xRange = [ev["xaxis.range[0]"], ev["xaxis.range[1]"]];
+  });
 })();
 </script>
 </body>
