@@ -89,8 +89,10 @@ const HISTORICAL = [
   { id: "SDN", members: `SDN 1956-2010 SSD 1956-2010` },
   { id: "PAK", members: `PAK 1947-1970 BGD 1947-1970` },
   { id: "ETH", members: `ETH 1952-1992 ERI 1952-1992` },
+  // ----- Wartime occupations (the pieces come from wars.py, through the border data) -----
+  { id: "NAZ", home: "DEU", members: `` },
 ].map(u => {                       // "UKR 1922-1991 ..." -> [{ iso: "UKR", from: 1922, to: 1991 }, ...]
-  const words = u.members.trim().split(/\s+/), members = [];
+  const words = u.members.trim() ? u.members.trim().split(/\s+/) : [], members = [];
   for (let i = 0; i < words.length; i += 2) {
     const [from, to] = words[i + 1].split("-").map(Number);
     members.push({ iso: words[i], from, to });

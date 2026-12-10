@@ -88,10 +88,12 @@ renderSidebar("Home");
   const nameOf = (iso, fallback) =>
     latest.find(d => d.iso === iso)?.name ?? countryName(iso, englishName[iso] ?? fallback ?? iso);
 
-  let borders = null, loadingBorders = null;      // loaded the first time the slider goes back
+  let borders = null, loadingBorders = null;
+  const warYears = new Set();                     // years with wartime occupations on the map      // loaded the first time the slider goes back
   function loadBorders() {
     loadingBorders ??= getJSON("data/history_borders.json").then(d => {
       borders = d.features.map((u, i) => ({ ...u, id: "h" + i }));
+      for (const u of borders) if (u.war) for (let y = u.from; y <= u.to; y++) warYears.add(y);
       for (const u of borders)                      // the same object every time, for the globe
         u.feature = { type: "Feature", properties: { iso: u.id }, geometry: u.geometry };
       showYear(shownYear);
@@ -119,6 +121,13 @@ renderSidebar("Home");
         // Before 1886 the border data names the ruler; after, today's countries decide
         const h = "owner" in u ? (u.owner && { u: HISTORICAL_BY_ID[u.owner] }) : hist[u.iso];
         if (h) partOf[u.id] = h;
+      }
+      // An occupier's own country joins its group, even when it has no colonies
+      // (Nazi Germany with occupied France)
+      for (const o of new Set(units.filter(u => u.war).map(u => u.owner))) {
+        const g = HISTORICAL_BY_ID[o];
+        if (g?.home) for (const u of units)
+          if (!("owner" in u) && !partOf[u.id] && (u.w[g.home] ?? 0) >= 0.5) partOf[u.id] = { u: g, home: true };
       }
     } else {
       ids = mapIsos;
@@ -154,10 +163,11 @@ renderSidebar("Home");
     const u = unitOf[id];
     const today = u && displayName(id) !== nameOf(u.iso) ? `<br>${t("hist.todayMostly", { name: esc(nameOf(u.iso)) })}` : "";
     const h = partOf[id];
-    if (!h || groupSize[h.u.id] < 2) return `<b>${name}</b><br>${mt(co2By[id])}${today}`;
+    const war = u?.war ? `<br><i>${t("hist.occupied", { year: shownYear })}</i>` : "";
+    if (!h || groupSize[h.u.id] < 2) return `<b>${name}</b><br>${mt(co2By[id])}${war}${today}`;
     const head = t("hist." + h.u.id);
     return `<b>${head}</b><br>${t("hist.total", { v: mt(co2By[id]) })}` +
-           (name === esc(head) ? "" : "<br>" + t("hist.part", { name, v: mt(own[id]) })) + today;
+           (name === esc(head) ? "" : "<br>" + t("hist.part", { name, v: mt(own[id]) })) + war + today;
   }
 
   document.getElementById("header").innerHTML =
@@ -252,7 +262,8 @@ renderSidebar("Home");
     document.getElementById("year-label").textContent = y;
     document.getElementById("fc-tag").hidden = y <= year;
     document.getElementById("map-caption").textContent =
-      t("home.caption", { year: y }) + " " + t("home.slider", { year }) + " " + t("home.history");
+      t("home.caption", { year: y }) + " " + t("home.slider", { year }) + " " + t("home.history") +
+      (historyMode(y) && warYears.has(y) ? " " + t("home.war") : "");
     if (y <= HISTORY_UNTIL) loadBorders();
     const hm = historyMode(y);
     const map = document.getElementById("map");
@@ -282,16 +293,20 @@ renderSidebar("Home");
   slider.addEventListener("input", () => { stop(); showYear(Number(slider.value)); });
 
   let timer = null;
-  function stop() { clearInterval(timer); timer = null; playBtn.innerHTML = PLAY; playBtn.title = t("home.play"); }
+  function stop() { clearTimeout(timer); timer = null; playBtn.innerHTML = PLAY; playBtn.title = t("home.play"); }
   playBtn.onclick = () => {
     if (timer) return stop();
     if (shownYear >= lastYear) showYear(firstYear);
     playBtn.innerHTML = PAUSE; playBtn.title = t("home.pause");
-    timer = setInterval(() => {
+    const step = Math.max(40, 25000 / (lastYear - firstYear));   // the whole timeline in about 25 seconds
+    const next = () => {
       if (shownYear >= lastYear) return stop();
       slider.value = shownYear + 1;
       showYear(shownYear + 1);
-    }, Math.max(40, 25000 / (lastYear - firstYear)));   // the whole timeline in about 25 seconds
+      // Wars go slowly, so the front lines can be seen moving
+      timer = setTimeout(next, warYears.has(shownYear) ? 1200 : step);
+    };
+    timer = setTimeout(next, step);
   };
   stop();
 

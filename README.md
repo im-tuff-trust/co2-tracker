@@ -15,7 +15,8 @@ final_project.py     the forecasting model (the original Colab project)
 build_forecasts.py   runs it for every country  -> data/summary.json, data/country/*.json, data/latest.csv
 build_accuracy.py    tests it on the past        -> data/accuracy.json
 prepare_map_data.py  country outlines and dots   -> data/countries.geojson, data/small_countries.json
-prepare_history.py   borders of each year, 1750-2019 -> data/history_borders.json (run once)
+prepare_history.py   borders of each year, 1750-2019, plus the war zones in wars.py
+                     -> data/history_borders.json (run once)
 
 index.html           home: 2D map / 3D globe, time slider
 country.html         one country: forecast + What if?   (country.html?iso=USA&coal=-25)
@@ -66,6 +67,12 @@ So `data/history_borders.json` is under those licences, not the site's own terms
 exist for today's countries, so an old border's value is an estimate shared out by land area.
 Which empire ruled what is in `HISTORICAL` in `web/common.js`; the names of each era (Qing
 Empire, Weimar Republic, ...) are in `ERA_NAMES` there, with translations in `web/i18n.js`.
+
+Wartime occupations (the two world wars: occupied France and Poland, the Eastern Front, Japan in
+China and Southeast Asia) are drawn by hand in `wars.py`, as rough outlines on 1 July of each
+year. `prepare_history.py` cuts them out of the borders of the time, and the map paints each
+occupied piece with its occupier. To add or fix a front line, edit `wars.py` and run
+`python prepare_history.py` again.
 
 ## Translations
 

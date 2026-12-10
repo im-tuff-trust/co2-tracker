@@ -16,6 +16,9 @@ estimate by land area: if pre-war Germany covered 30% of today's Poland, it gets
 30% of Poland's emissions that year. For that, each unit stores "w": the share
 of each of today's countries inside it. Today's borders: Natural Earth.
 
+Wartime occupations (France and Poland in 1940, the Eastern Front, China...)
+come from wars.py: the units they cut are split, year by year.
+
 Writes data/history_borders.json (both sources; the page loads it only when
 the slider goes before 2020).
 """
@@ -25,12 +28,13 @@ from datetime import date
 from pathlib import Path
 
 from shapely import make_valid
-from shapely.geometry import mapping, shape
+from shapely.geometry import Polygon, mapping, shape
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from prepare_map_data import iso_code
+from wars import zones_for
 
 NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/"
 CSHAPES = "https://icr.ethz.ch/data/cshapes/CShapes-2.0.geojson"
@@ -111,6 +115,44 @@ def year_span(start, end):
     return (years[0], years[-1]) if years else None
 
 
+def outline_shape(outline):
+    """wars.py outline -> shapely: one polygon [(lon, lat), ...] or a list of them."""
+    if isinstance(outline[0][0], (int, float)):
+        return make_valid(Polygon(outline))
+    return unary_union([make_valid(Polygon(o)) for o in outline])     # they may overlap
+
+
+def add_with_wars(add, name, span, geom):
+    """Add a unit; in the years wars.py says it was (partly) occupied, add the
+    occupied pieces (owned by the occupier) and the free rest instead."""
+    # Years in a row with the same zones form one stretch
+    stretches = []
+    for y in range(span[0], span[1] + 1):
+        key = [(owner, id(outline)) for owner, outline in zones_for(name, y)]
+        if stretches and stretches[-1][2] == key:
+            stretches[-1][1] = y
+        else:
+            stretches.append([y, y, key])
+    for start, end, key in stretches:
+        zones = zones_for(name, start)
+        if not zones:
+            add(name, start, end, geom)
+            continue
+        rest, free = geom, []
+        for owner, outline in zones:
+            piece = rest if outline is None else clean(rest.intersection(outline_shape(outline)))
+            if piece.is_empty:
+                continue
+            rest = clean(rest.difference(piece))
+            if owner is None:
+                free.append(piece)
+            else:
+                add(name, start, end, piece, owner, war=True)
+        rest = unary_union([rest] + free)
+        if not rest.is_empty:
+            add(name, start, end, rest)
+
+
 def main():
     # ----- Today's countries, to share out emissions -----
     today = download(NE + "ne_50m_admin_0_countries.geojson", "ne_50m.geojson")
@@ -138,7 +180,7 @@ def main():
 
     out = []
 
-    def add(name, start, end, geom, owner=False):
+    def add(name, start, end, geom, owner=False, war=False):
         geom = clean(geom)
         if geom.is_empty:
             return
@@ -149,6 +191,8 @@ def main():
         unit = {"name": name, "from": start, "to": end, "iso": main_iso, "w": w, "geometry": small}
         if owner is not False:
             unit["owner"] = owner                # pre-1886: the empire it belonged to (or null)
+        if war:
+            unit["war"] = True                   # occupied in wartime: owner is the occupier
         out.append(unit)
 
     # ----- 1750-1885: historical-basemaps -----
@@ -169,7 +213,7 @@ def main():
         span = year_span(date(p["gwsyear"], p["gwsmonth"], p["gwsday"]),
                          date(p["gweyear"], p["gwemonth"], p["gweday"]))
         if span:
-            add(p["cntry_name"], span[0], span[1], shape(f["geometry"]))
+            add_with_wars(add, p["cntry_name"], span, clean(shape(f["geometry"])))
     print(f"CShapes (1886-2019): {len(out) - n} units")
 
     Path("data/history_borders.json").write_text(json.dumps(
