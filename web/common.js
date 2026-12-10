@@ -217,6 +217,24 @@ const emissionColor = (mt, alpha = 1) => {
   return `rgba(${r},${g},${b},${alpha})`;
 };
 
+// Area of a GeoJSON (Multi)Polygon in km², roughly: good enough to tell big from small.
+// Each ring by the "shoelace" formula, with longitude shrunk by cos(latitude)
+// at the ring's middle latitude (one factor per ring, so the formula still works).
+function areaKm2(geometry) {
+  const ring = r => {
+    const mid = r.reduce((s, p) => s + p[1], 0) / r.length;
+    const c = Math.cos(mid * Math.PI / 180);
+    let sum = 0;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+      sum += r[j][0] * r[i][1] - r[i][0] * r[j][1];
+    return Math.abs(sum) / 2 * c * 111.32 * 111.32;
+  };
+  const polygon = rings => Math.max(0, ring(rings[0]) - rings.slice(1).reduce((s, h) => s + ring(h), 0));
+  if (!geometry) return 0;
+  return geometry.type === "Polygon" ? polygon(geometry.coordinates)
+       : geometry.coordinates.reduce((s, p) => s + polygon(p), 0);
+}
+
 // ---------- The what-if algorithm ----------
 // For each source: adjusted[t] = forecast[t] * (1 + rate) ^ (years since last data)
 // A rate of -10 means "10% less each year than the trend would give".
