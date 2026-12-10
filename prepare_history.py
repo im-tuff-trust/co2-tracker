@@ -19,10 +19,16 @@ of each of today's countries inside it. Today's borders: Natural Earth.
 Wartime occupations (France and Poland in 1940, the Eastern Front, China...)
 come from wars.py: the units they cut are split, year by year.
 
-Writes data/history_borders.json (both sources; the page loads it only when
-the slider goes before 2020).
+Empires and occupations are also joined into one shape per year ("groups"),
+so the map draws them with one outer border and no lines inside. Which empire
+each piece belongs to comes from HISTORICAL in web/common.js, read from there
+so both stay the same.
+
+Writes data/history/<first>-<last>.json, one file per era (ERAS below): the
+page loads only the era the slider is in, so it stays quick.
 """
 import json
+import re
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -62,7 +68,14 @@ NAME_HINTS = [("(UK)", "GBR"), ("British", "GBR"), ("Cape Colony", "GBR"), ("Can
               ("(Portugal)", "PRT"), ("Portuguese", "PRT"), ("Dutch", "NLD"), ("(Netherlands)", "NLD")]
 
 
+# Mistakes in the maps' ruler field, fixed by name
+FIXES = {"Quebec": "GBR",               # British since 1763; the 1783 and 1800 maps say France
+         "Rupert's Land": "GBR"}        # the Hudson's Bay Company's land
+
+
 def ruler(props, year):
+    if props["NAME"] in FIXES and year >= 1763:
+        return FIXES[props["NAME"]]
     r = RULERS.get(props.get("SUBJECTO")) or RULERS.get(props.get("NAME"))
     if r:
         return r
@@ -73,6 +86,9 @@ def ruler(props, year):
 
 
 SIMPLIFY = 0.08          # degrees: plenty for a world map, and keeps the file small
+# One file per era; the page loads the one the slider is in (keep in step with ERAS in index.html)
+ERAS = [(1750, 1885), (1886, 1918), (1919, 1945), (1946, 2019)]
+GROUP_SIMPLIFY = 0.15    # joined empires: bigger, so a little coarser (keeps the file small)
 MIN_SHARE = 0.002        # ignore slivers under 0.2% of a country (border wobble)
 
 
@@ -93,9 +109,9 @@ def clean(geom):
     return geom
 
 
-def small_geometry(geom):
+def small_geometry(geom, tolerance=SIMPLIFY):
     """Simplify, drop crumbs, round to 2 decimals, outer rings clockwise."""
-    g = geom.simplify(SIMPLIFY, preserve_topology=True)
+    g = geom.simplify(tolerance, preserve_topology=True)
     parts = list(g.geoms) if g.geom_type == "MultiPolygon" else [g]
     biggest = max(p.area for p in parts) if parts else 0
     # Outer rings clockwise: the order the map library (d3) expects
@@ -153,6 +169,83 @@ def add_with_wars(add, name, span, geom):
             add(name, start, end, rest)
 
 
+def read_historical():
+    """HISTORICAL from web/common.js: [(id, home or None, [(iso, first, last), ...]), ...]"""
+    js = Path("web/common.js").read_text()
+    block = js[js.index("const HISTORICAL = ["):js.index("].map(u => {")]
+    out = []
+    for gid, home, members in re.findall(
+            r'\{\s*id:\s*"(\w+)"(?:,\s*home:\s*"(\w+)")?,\s*members:\s*`([^`]*)`\s*\}', block):
+        words = members.split()
+        out.append((gid, home or None, [(words[i], *map(int, words[i + 1].split("-")))
+                                        for i in range(0, len(words), 2)]))
+    return out
+
+
+def join_groups(units, shares):
+    """For every year, which units make up each empire (the same rules as the
+    page used to work out itself), joined into one shape per stretch of years."""
+    historical = read_historical()
+    home_of = {gid: home for gid, home, _ in historical}
+    first, last = min(u["from"] for u in units), max(u["to"] for u in units)
+    stretches = []                               # [group, from, to, member indices]
+    open_ = {}                                   # (group, members) -> stretch still running
+    for y in range(first, last + 1):
+        hist = {}                                # iso -> group id, like historyIn() in common.js
+        for gid, home, members in historical:
+            now = [m for m in members if m[1] <= y <= m[2]]
+            for iso, _, _ in now:
+                hist[iso] = gid
+            if now and home:
+                hist[home] = gid
+        live = [i for i, u in enumerate(units) if u["from"] <= y <= u["to"]]
+        group = {}
+        for i in live:
+            u = units[i]
+            g = (u["owner"] if "owner" in u else hist.get(u["iso"]))
+            if g:
+                group[i] = g
+        # An occupier's own country joins its group, even without colonies (Nazi Germany)
+        for o in {units[i]["owner"] for i in live if units[i].get("war")}:
+            home = home_of.get(o)
+            for i in live:
+                u = units[i]
+                if home and "owner" not in u and i not in group and u["w"].get(home, 0) >= 0.5:
+                    group[i] = o
+        members = {}
+        for i, g in group.items():
+            members.setdefault(g, []).append(i)
+        now_open = {}
+        for g, idx in members.items():
+            key = (g, tuple(sorted(idx)))
+            st = open_.get(key)
+            if st:
+                st[2] = y
+            else:
+                st = [g, y, y, list(key[1])]
+                stretches.append(st)
+            now_open[key] = st
+        open_ = now_open
+    out = []
+    for g, start, end, idx in stretches:
+        entry = {"group": g, "from": start, "to": end, "members": idx}
+        if len(idx) > 1:                         # one piece alone: the page draws the piece
+            geom = clean(unary_union([units[i]["_raw"] for i in idx]).buffer(0.01).buffer(-0.01))
+            entry["iso"] = home_of.get(g) or shares(geom)[1]     # clicking opens this country
+            entry["geometry"] = small_geometry(geom, GROUP_SIMPLIFY)
+        out.append(entry)
+    # A piece that's always drawn inside a joined empire needs no shape of its own
+    joined = {}
+    for e in out:
+        if e.get("geometry"):
+            for i in e["members"]:
+                joined[i] = joined.get(i, 0) + e["to"] - e["from"] + 1
+    for i, u in enumerate(units):
+        if joined.get(i, 0) >= u["to"] - u["from"] + 1:
+            u["geometry"] = None
+    return out
+
+
 def main():
     # ----- Today's countries, to share out emissions -----
     today = download(NE + "ne_50m_admin_0_countries.geojson", "ne_50m.geojson")
@@ -188,7 +281,8 @@ def main():
         small = small_geometry(geom)
         if not main_iso or not small:
             return                               # open sea, or too small to see
-        unit = {"name": name, "from": start, "to": end, "iso": main_iso, "w": w, "geometry": small}
+        unit = {"name": name, "from": start, "to": end, "iso": main_iso, "w": w, "geometry": small,
+                "_raw": geom}                    # the full shape, for joining empires (not saved)
         if owner is not False:
             unit["owner"] = owner                # pre-1886: the empire it belonged to (or null)
         if war:
@@ -216,10 +310,25 @@ def main():
             add_with_wars(add, p["cntry_name"], span, clean(shape(f["geometry"])))
     print(f"CShapes (1886-2019): {len(out) - n} units")
 
-    Path("data/history_borders.json").write_text(json.dumps(
-        {"sources": {"1750-1885": "historical-basemaps (GPL-3.0)", "1886-2019": "CShapes 2.0 (CC BY-NC-SA 4.0)"},
-         "features": out}, separators=(",", ":"), ensure_ascii=False))
-    print(f"Saved {len(out)} units to data/history_borders.json")
+    groups = join_groups(out, shares)
+    for u in out:
+        del u["_raw"]
+    folder = Path("data/history")
+    folder.mkdir(exist_ok=True)
+    for old in folder.glob("*.json"):
+        old.unlink()
+    for first, last in ERAS:
+        keep = [i for i, u in enumerate(out) if u["from"] <= last and u["to"] >= first]
+        new_index = {i: n for n, i in enumerate(keep)}
+        units = [{**out[i], "from": max(out[i]["from"], first), "to": min(out[i]["to"], last)} for i in keep]
+        joined = [{**g, "from": max(g["from"], first), "to": min(g["to"], last),
+                   "members": [new_index[i] for i in g["members"]]}
+                  for g in groups if g["from"] <= last and g["to"] >= first]
+        path = folder / f"{first}-{last}.json"
+        path.write_text(json.dumps(
+            {"sources": {"1750-1885": "historical-basemaps (GPL-3.0)", "1886-2019": "CShapes 2.0 (CC BY-NC-SA 4.0)"},
+             "features": units, "groups": joined}, separators=(",", ":"), ensure_ascii=False))
+        print(f"{path}: {len(units)} units, {len(joined)} joined empires, {path.stat().st_size // 1000} KB")
 
 
 if __name__ == "__main__":

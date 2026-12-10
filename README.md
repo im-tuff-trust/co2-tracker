@@ -16,7 +16,7 @@ build_forecasts.py   runs it for every country  -> data/summary.json, data/count
 build_accuracy.py    tests it on the past        -> data/accuracy.json
 prepare_map_data.py  country outlines and dots   -> data/countries.geojson, data/small_countries.json
 prepare_history.py   borders of each year, 1750-2019, plus the war zones in wars.py
-                     -> data/history_borders.json (run once)
+                     -> data/history/<era>.json, one file per era (run once)
 
 index.html           home: 2D map / 3D globe, time slider
 country.html         one country: forecast + What if?   (country.html?iso=USA&coal=-25)
@@ -63,7 +63,7 @@ Before 2020 the map shows the borders of the time, with empires painted as one.
 - 1886-2019: [CShapes 2.0](https://icr.ethz.ch/data/cshapes/), ETH Zurich, licence
   **CC BY-NC-SA 4.0** (non-commercial use only, and shared under the same licence)
 
-So `data/history_borders.json` is under those licences, not the site's own terms. Emissions only
+So `data/history/` is under those licences, not the site's own terms. Emissions only
 exist for today's countries, so an old border's value is an estimate shared out by land area.
 Which empire ruled what is in `HISTORICAL` in `web/common.js`; the names of each era (Qing
 Empire, Weimar Republic, ...) are in `ERA_NAMES` there, with translations in `web/i18n.js`.

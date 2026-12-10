@@ -182,6 +182,8 @@ const STRINGS = {
   "home.war": { en: "In wartime, land an army held on 1 July is painted as part of that army's country.",
                 zh: "战争年代：7月1日被某国军队占领的土地，算作该国的一部分来上色。",
                 es: "En tiempos de guerra, la tierra que un ejército ocupaba el 1 de julio se pinta como parte de su país." },
+  "hist.occupiedShort": { en: "occupied", zh: "被占领", es: "ocupado" },
+  "hist.more": { en: "and {n} more", zh: "还有{n}个", es: "y {n} más" },
   "hist.noData":{ en: "no data", zh: "无数据", es: "sin datos" },
   "home.history": {
     en: "Before 2020 the map shows the borders of the time (1750–1885: historical-basemaps by A. Ourednik, GPL-3.0; 1886–2019: CShapes 2.0, ETH Zurich, CC BY-NC-SA 4.0). Emissions only exist for today's countries, so old borders get an estimate, shared out by land area. Empires are painted as one.",

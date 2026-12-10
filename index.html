@@ -77,7 +77,7 @@ renderSidebar("Home");
   const lastYear = Math.max(...Object.values(fc).map(e => e.f_years.at(-1)));
   let shownYear = year;
   // ---------- History ----------
-  // Up to 2019 the map shows the borders of the time (data/history_borders.json,
+  // Up to 2019 the map shows the borders of the time (data/history/*.json, one file per era,
   // made by prepare_history.py). Emissions only exist for today's countries, so
   // an old unit's value is an estimate: the share of each of today's countries
   // inside it, by land area. Empires and unions (HISTORICAL in common.js) are
@@ -88,48 +88,60 @@ renderSidebar("Home");
   const nameOf = (iso, fallback) =>
     latest.find(d => d.iso === iso)?.name ?? countryName(iso, englishName[iso] ?? fallback ?? iso);
 
-  let borders = null, loadingBorders = null;
-  const warYears = new Set();                     // years with wartime occupations on the map      // loaded the first time the slider goes back
-  function loadBorders() {
-    loadingBorders ??= getJSON("data/history_borders.json").then(d => {
-      borders = d.features.map((u, i) => ({ ...u, id: "h" + i }));
-      for (const u of borders) if (u.war) for (let y = u.from; y <= u.to; y++) warYears.add(y);
-      for (const u of borders)                      // the same object every time, for the globe
-        u.feature = { type: "Feature", properties: { iso: u.id }, geometry: u.geometry };
-      showYear(shownYear);
+  // One file per era (made by prepare_history.py), loaded when the slider gets there
+  const ERAS = [[1750, 1885], [1886, 1918], [1919, 1945], [1946, 2019]];
+  const eraOf = y => ERAS.findIndex(([a, b]) => y >= a && y <= b);
+  const eras = {}, loadingEra = {};
+  const warYears = new Set();                     // years with wartime occupations on the map
+  function loadEra(k) {
+    if (k < 0 || loadingEra[k]) return;
+    const [a, b] = ERAS[k];
+    loadingEra[k] = getJSON(`data/history/${a}-${b}.json`).then(d => {
+      const units = d.features.map((u, i) => ({ ...u, id: `h${k}_${i}` }));
+      // Empires joined into one shape (no lines inside); members: indexes into units
+      const groups = d.groups.map((g, i) => ({ ...g, id: `g${k}_${i}`, members: g.members.map(m => units[m]) }));
+      for (const x of [...units, ...groups]) {     // the same object every time, for the globe
+        if (x.war) for (let y = x.from; y <= x.to; y++) warYears.add(y);
+        if (x.geometry) x.feature = { type: "Feature", properties: { iso: x.id }, geometry: x.geometry };
+      }
+      eras[k] = { units, groups };
+      if (eraOf(shownYear) === k) showYear(shownYear);
     });
   }
-  const historyMode = y => y <= HISTORY_UNTIL && borders != null;
+  const historyMode = y => y <= HISTORY_UNTIL && eras[eraOf(y)] != null;
 
-  let ids = [];        // what's on the map: country codes, or historical unit ids ("h12")
+  let ids = [];        // what's on the map: country codes, or historical ids ("h1_12" a unit, "g1_3" a joined empire)
   let unitOf = {};     // historical unit id -> unit
+  let groupOf = {};    // joined empire id -> its entry (group, iso, members, feature)
   let own = {};        // id -> its own emissions in the slider's year
   let co2By = {};      // id -> what the map shows: own, or its empire's total
   let partOf = {};     // id -> { u, from, to, home } (see historyIn in common.js)
-  let groupSize = {};  // empire id -> how many shapes it has this year
+  let groupSize = {};  // empire id -> how many pieces it has this year
   function setCo2By(y) {
-    const hist = historyIn(y);
-    own = {}; partOf = {}; unitOf = {};
+    own = {}; partOf = {}; unitOf = {}; groupOf = {};
+    let drawn = [];                                 // joined empires drawn as one shape
     if (historyMode(y)) {
-      const units = borders.filter(u => u.from <= y && y <= u.to);
-      ids = units.map(u => u.id);
+      const era = eras[eraOf(y)];
+      const units = era.units.filter(u => u.from <= y && y <= u.to);
       for (const u of units) {
         unitOf[u.id] = u;
         let sum = 0;
         for (const [iso, share] of Object.entries(u.w)) sum += (valueIn[iso]?.[y] ?? 0) * share;
         own[u.id] = sum > 0 ? sum : null;
-        // Before 1886 the border data names the ruler; after, today's countries decide
-        const h = "owner" in u ? (u.owner && { u: HISTORICAL_BY_ID[u.owner] }) : hist[u.iso];
-        if (h) partOf[u.id] = h;
       }
-      // An occupier's own country joins its group, even when it has no colonies
-      // (Nazi Germany with occupied France)
-      for (const o of new Set(units.filter(u => u.war).map(u => u.owner))) {
-        const g = HISTORICAL_BY_ID[o];
-        if (g?.home) for (const u of units)
-          if (!("owner" in u) && !partOf[u.id] && (u.w[g.home] ?? 0) >= 0.5) partOf[u.id] = { u: g, home: true };
+      // Who belongs to which empire was worked out by prepare_history.py
+      const inside = new Set();
+      for (const g of era.groups) {
+        if (g.from > y || y > g.to) continue;
+        for (const u of g.members) partOf[u.id] = { u: HISTORICAL_BY_ID[g.group] };
+        if (g.feature) {
+          drawn.push(g); groupOf[g.id] = g;
+          for (const u of g.members) inside.add(u.id);
+        }
       }
+      ids = [...units.filter(u => !inside.has(u.id)).map(u => u.id), ...drawn.map(g => g.id)];
     } else {
+      const hist = historyIn(y);
       ids = mapIsos;
       for (const iso of mapIsos) {
         own[iso] = valueIn[iso]?.[y] ?? null;
@@ -144,6 +156,7 @@ renderSidebar("Home");
     }
     co2By = { ...own };
     for (const [id, h] of Object.entries(partOf)) co2By[id] = totals[h.u.id] || null;
+    for (const g of drawn) co2By[g.id] = totals[g.group] || null;
   }
   setCo2By(shownYear);
 
@@ -155,10 +168,18 @@ renderSidebar("Home");
     if (era) return t(era[2]);
     return u.name === fc[u.iso]?.name ? nameOf(u.iso) : u.name;   // "United Kingdom" -> 英国
   }
-  const pageOf = id => unitOf[id]?.iso ?? id;          // clicking opens today's country
+  const pageOf = id => groupOf[id]?.iso ?? unitOf[id]?.iso ?? id;   // clicking opens today's country
 
   const mt = v => v ? `${fmt(v)} ${t("unit.mt")}` : t("hist.noData");
   function hoverText(id, fallback) {
+    const g = groupOf[id];
+    if (g) {                                          // a joined empire: its total, and its biggest parts
+      const parts = [...g.members].sort((a, b) => (own[b.id] || 0) - (own[a.id] || 0));
+      const MAX = 8;
+      return `<b>${t("hist." + g.group)}</b><br>${t("hist.total", { v: mt(co2By[id]) })}` +
+        parts.slice(0, MAX).map(u => `<br>· ${esc(displayName(u.id))}${u.war ? ` (${t("hist.occupiedShort")})` : ""}: ${mt(own[u.id])}`).join("") +
+        (parts.length > MAX ? `<br>${t("hist.more", { n: parts.length - MAX })}` : "");
+    }
     const name = esc(displayName(id, fallback));
     const u = unitOf[id];
     const today = u && displayName(id) !== nameOf(u.iso) ? `<br>${t("hist.todayMostly", { name: esc(nameOf(u.iso)) })}` : "";
@@ -248,7 +269,8 @@ renderSidebar("Home");
   const strokeColor = () => "rgba(0,0,0,0.95)";
   const polygonLabel = f => hoverText(f.properties.iso, f.properties.name);
   let countryShapes = [];
-  const globeShapes = () => historyMode(shownYear) ? ids.map(id => unitOf[id].feature) : countryShapes;
+  const featureOf = id => (groupOf[id] ?? unitOf[id]).feature;
+  const globeShapes = () => historyMode(shownYear) ? ids.map(featureOf) : countryShapes;
 
   // ---------- Time slider ----------
   const slider = document.getElementById("year"), playBtn = document.getElementById("play");
@@ -264,22 +286,33 @@ renderSidebar("Home");
     document.getElementById("map-caption").textContent =
       t("home.caption", { year: y }) + " " + t("home.slider", { year }) + " " + t("home.history") +
       (historyMode(y) && warYears.has(y) ? " " + t("home.war") : "");
-    if (y <= HISTORY_UNTIL) loadBorders();
+    if (y <= HISTORY_UNTIL) {
+      const k = eraOf(y);
+      loadEra(k);
+      // Close to the next era: fetch it already, so playing doesn't stop there
+      if (y >= ERAS[k][1] - 5) loadEra(k + 1);
+      if (y <= ERAS[k][0] + 5) loadEra(k - 1);
+    }
     const hm = historyMode(y);
     const map = document.getElementById("map");
     if (map.data) {                                      // 2D map already drawn
+      // As few redraws as possible: each Plotly.restyle redraws the whole map
       const v = mapValues(), trace = hm ? 3 : 0;
+      const update = { z: [v.z], text: [v.text] };
       if (hm && map.dataset.units !== ids.join()) {      // new borders: swap the shapes
         map.dataset.units = ids.join();
-        Plotly.restyle("map", { geojson: [{ type: "FeatureCollection", features: ids.map(id => unitOf[id].feature) }],
-                                locations: [ids] }, [3]);
+        update.geojson = [{ type: "FeatureCollection", features: ids.map(featureOf) }];
+        update.locations = [ids];
       }
-      Plotly.restyle("map", { z: [v.z], text: [v.text] }, [trace]);
+      Plotly.restyle("map", update, [trace]);
       if (!hm) {
         const d = dotValues();
         Plotly.restyle("map", { text: [d.text], "marker.color": [d.marker.color] }, [1]);
       }
-      Plotly.restyle("map", { visible: [!hm, !hm, !hm, hm] }, [0, 1, 2, 3]);
+      if (map.dataset.hm !== String(hm)) {
+        map.dataset.hm = String(hm);
+        Plotly.restyle("map", { visible: [!hm, !hm, !hm, hm] }, [0, 1, 2, 3]);
+      }
     }
     if (globe) {                                          // repaint the globe
       const want = globeShapes();
@@ -290,7 +323,13 @@ renderSidebar("Home");
            .polygonStrokeColor(strokeColor).polygonLabel(polygonLabel);
     }
   }
-  slider.addEventListener("input", () => { stop(); showYear(Number(slider.value)); });
+  // Dragging fires many events: draw only the latest year, once per screen refresh
+  let pending = null;
+  slider.addEventListener("input", () => {
+    stop();
+    if (pending == null) requestAnimationFrame(() => { const y = pending; pending = null; showYear(y); });
+    pending = Number(slider.value);
+  });
 
   let timer = null;
   function stop() { clearTimeout(timer); timer = null; playBtn.innerHTML = PLAY; playBtn.title = t("home.play"); }
