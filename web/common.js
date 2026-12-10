@@ -28,6 +28,21 @@ const NO_SEPARATE_DATA = {
   VAT: ["Vatican City", "ITA"],
 };
 
+// Countries that no longer exist. Our World in Data splits their history over
+// today's borders (Russia and Ukraine both have figures for 1950), so for the
+// years each one existed the map adds its parts up and shows them as one.
+// Years are inclusive: the Soviet Union is shown from 1922 to 1991.
+const HISTORICAL = [
+  { id: "SUN", from: 1922, to: 1991, members: ["RUS", "UKR", "BLR", "KAZ", "UZB", "TKM", "KGZ", "TJK",
+                                              "AZE", "ARM", "GEO", "MDA", "LTU", "LVA", "EST"] },
+  { id: "YUG", from: 1918, to: 1991, members: ["SRB", "HRV", "SVN", "BIH", "MKD", "MNE", "KOS"] },
+  { id: "SCG", from: 1992, to: 2005, members: ["SRB", "MNE", "KOS"] },
+  { id: "CSK", from: 1918, to: 1992, members: ["CZE", "SVK"] },
+  { id: "SDN", from: 1956, to: 2010, members: ["SDN", "SSD"] },
+  { id: "PAK", from: 1947, to: 1970, members: ["PAK", "BGD"] },
+  { id: "ETH", from: 1952, to: 1992, members: ["ETH", "ERI"] },
+];
+
 // ---------- Loading data (each file is fetched once, then reused) ----------
 const _cache = {};
 function getJSON(url) {

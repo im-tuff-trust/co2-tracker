@@ -151,6 +151,16 @@ const STRINGS = {
   "theme.dark":     { en: "Dark mode", zh: "深色模式", es: "Modo oscuro" },
   "theme.light":    { en: "Light mode", zh: "浅色模式", es: "Modo claro" },
 
+  // ---------- Countries that no longer exist (map) ----------
+  "hist.SUN": { en: "Soviet Union", zh: "苏联", es: "Unión Soviética" },
+  "hist.YUG": { en: "Yugoslavia", zh: "南斯拉夫", es: "Yugoslavia" },
+  "hist.SCG": { en: "Serbia and Montenegro", zh: "塞尔维亚和黑山", es: "Serbia y Montenegro" },
+  "hist.CSK": { en: "Czechoslovakia", zh: "捷克斯洛伐克", es: "Checoslovaquia" },
+  "hist.SDN": { en: "Sudan (before South Sudan)", zh: "苏丹（南苏丹独立前）", es: "Sudán (antes de Sudán del Sur)" },
+  "hist.PAK": { en: "Pakistan (with East Pakistan)", zh: "巴基斯坦（含东巴基斯坦）", es: "Pakistán (con Pakistán Oriental)" },
+  "hist.ETH": { en: "Ethiopia (with Eritrea)", zh: "埃塞俄比亚（含厄立特里亚）", es: "Etiopía (con Eritrea)" },
+  "hist.today": { en: "Today: {name}", zh: "今天：{name}", es: "Hoy: {name}" },
+
   // ---------- Home: time slider ----------
   "home.play":      { en: "Play", zh: "播放", es: "Reproducir" },
   "home.pause":     { en: "Pause", zh: "暂停", es: "Pausa" },

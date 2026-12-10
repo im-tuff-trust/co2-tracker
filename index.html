@@ -74,9 +74,32 @@ renderSidebar("Home");
   const firstYear = Math.min(...Object.values(fc).map(e => e.years[0]));
   const lastYear = Math.max(...Object.values(fc).map(e => e.f_years.at(-1)));
   let shownYear = year;
+  // Map shapes: every country with data, plus Kosovo (no figures of its own,
+  // but part of Yugoslavia and of Serbia and Montenegro on the map)
+  const englishName = { KOS: "Kosovo" };
+  const mapIsos = [...latest.map(d => d.iso), "KOS"];
+  const nameOf = (iso, fallback) =>
+    latest.find(d => d.iso === iso)?.name ?? countryName(iso, englishName[iso] ?? fallback ?? iso);
+
   let co2By = {};                   // iso -> emissions in the year on the slider
-  const setCo2By = y => co2By = Object.fromEntries(latest.map(d => [d.iso, valueIn[d.iso][y] ?? null]));
+  let unionOf = {};                 // iso -> the former country it belonged to that year
+  function setCo2By(y) {
+    co2By = Object.fromEntries(mapIsos.map(iso => [iso, valueIn[iso]?.[y] ?? null]));
+    unionOf = {};
+    for (const u of HISTORICAL) {
+      if (y < u.from || y > u.to) continue;
+      const total = u.members.reduce((sum, iso) => sum + (co2By[iso] || 0), 0) || null;
+      for (const iso of u.members) { co2By[iso] = total; unionOf[iso] = u; }
+    }
+  }
   setCo2By(shownYear);
+
+  // Name to show for a country in this year, e.g. "Soviet Union 1922–1991 / Today: Ukraine"
+  function hoverName(iso, fallback) {
+    const u = unionOf[iso];
+    if (!u) return `<b>${esc(nameOf(iso, fallback))}</b>`;
+    return `<b>${esc(t("hist." + u.id))}</b> ${u.from}–${u.to}<br>${esc(t("hist.today", { name: nameOf(iso) }))}`;
+  }
 
   document.getElementById("header").innerHTML =
     pageHeader("globe", t("site.name"), t("home.subtitle", { year: year + 10 }));
@@ -102,11 +125,10 @@ renderSidebar("Home");
                        ticktext: ["0.1", "1", "10", "100", "1k", "10k"] };
     const line = cssVar("--bg");                 // borders match the page background
     Plotly.newPlot("map", [
-      { type: "choropleth", locations: latest.map(d => d.iso), ...mapValues(),
+      { type: "choropleth", locations: mapIsos, ...mapValues(),
         zmin: LOG_MIN, zmax: LOG_MAX, colorscale: ORRD_PLOTLY, colorbar,
-        text: latest.map(d => d.name),
-        hovertemplate: `<b>%{text}</b><br>%{customdata:,.1f} ${t("unit.mt")}<extra></extra>`,
-        marker: { line: { color: line, width: 0.4 } } },
+        hovertemplate: `%{text}<br>%{customdata:,.1f} ${t("unit.mt")}<extra></extra>`,
+        marker: { line: { width: 0.4 } } },
       // Countries too small to draw: dots on the same colour scale
       { type: "scattergeo", lat: withData.map(s => s.lat), lon: withData.map(s => s.lon),
         text: withData.map(s => s.name), customdata: withData.map(s => s.iso),
@@ -127,20 +149,29 @@ renderSidebar("Home");
     document.getElementById("map").on("plotly_click", ev => {
       const p = ev.points[0];
       const iso = typeof p.customdata === "string" ? p.customdata : p.location;
-      if (iso) location.href = countryUrl(iso);
+      if (fc[iso] || NO_SEPARATE_DATA[iso]) location.href = countryUrl(iso);   // not Kosovo: no page
     });
   }
 
   // Colours for the year on the slider (no value that year = no colour)
   const withData = small.filter(s => s.has_data);
   function mapValues() {
-    return { z: latest.map(d => co2By[d.iso] ? Math.log10(co2By[d.iso]) : null),
-             customdata: latest.map(d => co2By[d.iso]) };
+    // Inside a former country the borders take the fill colour, so its parts look like one
+    const line = cssVar("--bg");
+    return { z: mapIsos.map(iso => co2By[iso] ? Math.log10(co2By[iso]) : null),
+             customdata: mapIsos.map(iso => co2By[iso]),
+             text: mapIsos.map(hoverName),
+             "marker.line.color": mapIsos.map(iso => unionOf[iso] && co2By[iso] ? emissionColor(co2By[iso]) : line) };
   }
   // The globe's colours: new functions each time, so globe.gl knows to repaint
   const capColor = f => co2By[f.properties.iso] ? emissionColor(co2By[f.properties.iso], 0.6)
                                                 : "rgba(181,176,168,0.35)";
   const pointColor = s => co2By[s.iso] ? emissionColor(co2By[s.iso]) : "#b5b0a8";
+  const strokeColor = f => unionOf[f.properties.iso] ? "rgba(255,255,255,0)" : "rgba(255,255,255,0.35)";
+  const polygonLabel = f => {
+    const mt = co2By[f.properties.iso];
+    return `${hoverName(f.properties.iso, f.properties.name)}<br>${mt ? fmt(mt) + " " + t("unit.mt") : t("noSeparateData")}`;
+  };
   function dotColors() {
     return withData.map(s => co2By[s.iso] ? emissionColor(co2By[s.iso]) : "#b5b0a8");
   }
@@ -160,10 +191,12 @@ renderSidebar("Home");
       t("home.caption", { year: y }) + " " + t("home.slider", { year });
     const v = mapValues();
     if (document.getElementById("map").data) {           // 2D map already drawn
-      Plotly.restyle("map", { z: [v.z], customdata: [v.customdata] }, [0]);
+      Plotly.restyle("map", { z: [v.z], customdata: [v.customdata], text: [v.text],
+                              "marker.line.color": [v["marker.line.color"]] }, [0]);
       Plotly.restyle("map", { "marker.color": [dotColors()] }, [1]);
     }
-    if (globe) globe.polygonCapColor(capColor).pointColor(pointColor);   // repaint the globe
+    if (globe) globe.polygonCapColor(capColor).pointColor(pointColor)    // repaint the globe
+                    .polygonStrokeColor(strokeColor).polygonLabel(polygonLabel);
   }
   slider.addEventListener("input", () => { stop(); showYear(Number(slider.value)); });
 
@@ -193,7 +226,6 @@ renderSidebar("Home");
     const shapes = await getJSON("data/countries.geojson");
     const el = document.getElementById("globe");
     const label = (name, mt) => `<b>${esc(name)}</b><br>${mt ? fmt(mt) + " " + t("unit.mt") : t("noSeparateData")}`;
-    const nameOf = iso => latest.find(d => d.iso === iso)?.name;
 
     globe = window.globe = Globe()(el)        // window.globe: handy for debugging in the console
       .backgroundColor("#0b1020")
@@ -202,10 +234,9 @@ renderSidebar("Home");
       .polygonsData(shapes.features)
       .polygonCapColor(capColor)
       .polygonSideColor(() => "rgba(0,0,0,0.2)")
-      .polygonStrokeColor(() => "rgba(255,255,255,0.35)")
+      .polygonStrokeColor(strokeColor)
       .polygonAltitude(0.005)
-      .polygonLabel(f => label(nameOf(f.properties.iso) || countryName(f.properties.iso, f.properties.name),
-                               co2By[f.properties.iso]))
+      .polygonLabel(polygonLabel)
       // Small countries: dots
       .pointsData(small)
       .pointLat("lat").pointLng("lon").pointAltitude(0.01).pointRadius(0.45)
