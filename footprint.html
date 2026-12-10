@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My footprint · Our Carbon Footprint</title>
+  <link rel="icon" href="assets/globe.png">
+  <meta name="description" content="Estimate your own yearly carbon footprint in a minute, and compare it with your country and the world.">
+  <meta property="og:site_name" content="Our Carbon Footprint">
+  <meta property="og:title" content="My footprint · Our Carbon Footprint">
+  <meta property="og:description" content="Estimate your own yearly carbon footprint in a minute, and compare it with your country and the world.">
+  <meta property="og:image" content="https://ourcarbonfootprint.vercel.app/assets/og-image.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#d0502f">
+  <link rel="stylesheet" href="web/style.css">
+  <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
+  <script src="web/i18n.js"></script>
+  <script src="web/common.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside id="sidebar"></aside>
+  <main>
+    <div id="header"></div>
+
+    <form class="calc" id="form" onsubmit="return false">
+      <div class="card">
+        <h3 data-i18n="fp.travel"></h3>
+        <label for="carKm" data-i18n="fp.carKm"></label>
+        <input type="number" id="carKm" min="0" max="5000" step="10" value="100">
+        <label for="carType" data-i18n="fp.carType"></label>
+        <select id="carType">
+          <option value="petrol" data-i18n="fp.car.petrol"></option>
+          <option value="diesel" data-i18n="fp.car.diesel"></option>
+          <option value="hybrid" data-i18n="fp.car.hybrid"></option>
+          <option value="electric" data-i18n="fp.car.electric"></option>
+        </select>
+        <label for="transitKm" data-i18n="fp.transitKm"></label>
+        <input type="number" id="transitKm" min="0" max="5000" step="10" value="20">
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="fp.flights"></h3>
+        <label for="short" data-i18n="fp.short"></label>
+        <input type="number" id="short" min="0" max="100" step="1" value="1">
+        <label for="long" data-i18n="fp.long"></label>
+        <input type="number" id="long" min="0" max="100" step="1" value="0">
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="fp.home"></h3>
+        <label for="kwh" data-i18n="fp.kwh"></label>
+        <input type="number" id="kwh" min="0" max="10000" step="10" value="300">
+        <div class="caption" data-i18n="fp.kwhHint"></div>
+        <label for="heat" data-i18n="fp.heat"></label>
+        <select id="heat">
+          <option value="gas" data-i18n="fp.heat.gas"></option>
+          <option value="oil" data-i18n="fp.heat.oil"></option>
+          <option value="none" data-i18n="fp.heat.none"></option>
+        </select>
+        <label for="size" data-i18n="fp.size"></label>
+        <select id="size">
+          <option value="small" data-i18n="fp.size.small"></option>
+          <option value="medium" selected data-i18n="fp.size.medium"></option>
+          <option value="large" data-i18n="fp.size.large"></option>
+        </select>
+        <label for="people" data-i18n="fp.people"></label>
+        <input type="number" id="people" min="1" max="20" step="1" value="2">
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="fp.food"></h3>
+        <label for="diet" data-i18n="fp.diet"></label>
+        <select id="diet">
+          <option value="heavy" data-i18n="fp.diet.heavy"></option>
+          <option value="medium" selected data-i18n="fp.diet.medium"></option>
+          <option value="low" data-i18n="fp.diet.low"></option>
+          <option value="veg" data-i18n="fp.diet.veg"></option>
+          <option value="vegan" data-i18n="fp.diet.vegan"></option>
+        </select>
+        <h3 style="margin-top:18px" data-i18n="fp.stuff"></h3>
+        <label for="shop" data-i18n="fp.shop"></label>
+        <select id="shop">
+          <option value="low" data-i18n="fp.shop.low"></option>
+          <option value="avg" selected data-i18n="fp.shop.avg"></option>
+          <option value="high" data-i18n="fp.shop.high"></option>
+        </select>
+        <label for="country" data-i18n="fp.country"></label>
+        <select id="country"></select>
+      </div>
+    </form>
+
+    <h2 data-i18n="fp.result"></h2>
+    <div class="two-col">
+      <div class="side card">
+        <div class="result-big" id="total"></div>
+        <div class="caption" data-i18n="fp.perYear"></div>
+        <p id="tip" style="margin-bottom:0"></p>
+      </div>
+      <div class="grow"><div id="chart" style="height:340px"></div></div>
+    </div>
+    <p class="caption" data-i18n="fp.note"></p>
+  </main>
+</div>
+
+<script>
+renderSidebar("Footprint");
+
+// ---------- Emission factors: kilograms of CO₂(-equivalent) ----------
+// Sources: UK government greenhouse gas conversion factors 2023 (cars, transit,
+// flights, fuels), Ember/IEA world-average electricity, Scarborough et al. 2014 (diets).
+const KG_PER_CAR_KM = { petrol: 0.164, diesel: 0.168, hybrid: 0.112, electric: 0.07 };
+const KG_PER_TRANSIT_KM = 0.07;                 // bus and train, averaged
+const KG_PER_SHORT_RETURN = 300;                // e.g. 2 × 1,000 km
+const KG_PER_LONG_RETURN = 1800;                // e.g. 2 × 6,500 km
+const KG_PER_KWH = 0.48;                        // world-average electricity
+const HEAT_KWH_PER_YEAR = { small: 6000, medium: 11000, large: 17000 };
+const KG_PER_HEAT_KWH = { gas: 0.183, oil: 0.247, none: 0 };
+const TONNES_DIET = { heavy: 2.62, medium: 2.05, low: 1.70, veg: 1.39, vegan: 1.05 };
+const TONNES_SHOP = { low: 0.8, avg: 1.5, high: 2.8 };
+const TARGET_2030 = 2.5;                        // tonnes a person, for 1.5 °C (Hot or Cool Institute)
+
+const CATS = {                                  // category -> colour
+  car: "#c0603a", transit: "#e0a526", flights: "#3b82c4",
+  home: "#7a5ea8", food: "#2e9e5b", stuff: "#a39e93",
+};
+const FIELDS = ["carKm", "carType", "transitKm", "short", "long", "kwh", "heat", "size",
+                "people", "diet", "shop", "country"];
+
+(async function () {
+  const [rows, iso2] = await Promise.all([getCSV("data/latest.csv"), getJSON("data/iso2.json"),
+                                          loadCountryNames()]);
+  document.getElementById("header").innerHTML =
+    pageHeader("footprint", t("nav.footprint"), t("fp.subtitle"));
+
+  // Tonnes per person for each country, and for the world
+  const people = rows.filter(r => r.population > 0 && r.co2 != null);
+  const perPerson = Object.fromEntries(people.map(r => [r.iso_code, r.co2 * 1e6 / r.population]));
+  const world = people.reduce((s, r) => s + r.co2, 0) * 1e6 / people.reduce((s, r) => s + r.population, 0);
+  const named = people.map(r => [r.iso_code, countryName(r.iso_code, r.country)])
+    .sort((a, b) => a[1].localeCompare(b[1], LOCALE));
+  document.getElementById("country").innerHTML =
+    named.map(([iso, n]) => `<option value="${iso}">${esc(n)}</option>`).join("");
+
+  // Guess the country from the browser ("en-GB" -> GB -> GBR), else by language
+  const region = (navigator.language.split("-")[1] || "").toUpperCase();
+  const guess = Object.keys(iso2).find(k => iso2[k] === region);
+  document.getElementById("country").value =
+    perPerson[guess] ? guess : { en: "USA", zh: "CHN", es: "ESP" }[LANG];
+
+  // Bring back the last answers (saved in this browser only)
+  const saved = JSON.parse(localStorage.getItem("footprint") || "{}");
+  FIELDS.forEach(f => { if (saved[f] != null) document.getElementById(f).value = saved[f]; });
+
+  const num = id => Math.max(0, Number(document.getElementById(id).value) || 0);
+  const val = id => document.getElementById(id).value;
+
+  function calculate() {
+    const household = Math.max(1, num("people"));
+    const kg = {
+      car: num("carKm") * 52 * KG_PER_CAR_KM[val("carType")],
+      transit: num("transitKm") * 52 * KG_PER_TRANSIT_KM,
+      flights: num("short") * KG_PER_SHORT_RETURN + num("long") * KG_PER_LONG_RETURN,
+      home: (num("kwh") * 12 * KG_PER_KWH +
+             HEAT_KWH_PER_YEAR[val("size")] * KG_PER_HEAT_KWH[val("heat")]) / household,
+      food: TONNES_DIET[val("diet")] * 1000,
+      stuff: TONNES_SHOP[val("shop")] * 1000,
+    };
+    return Object.fromEntries(Object.entries(kg).map(([k, v]) => [k, v / 1000]));   // tonnes
+  }
+
+  function draw() {
+    localStorage.setItem("footprint", JSON.stringify(Object.fromEntries(FIELDS.map(f => [f, val(f)]))));
+    const parts = calculate();
+    const total = Object.values(parts).reduce((a, b) => a + b, 0);
+    document.getElementById("total").textContent = fmt(total);
+    const biggest = Object.entries(parts).sort((a, b) => b[1] - a[1])[0][0];
+    document.getElementById("tip").innerHTML = t(`fp.tip.${biggest}`);
+
+    const country = val("country");
+    const you = t("fp.you");
+    const others = [
+      [t("fp.countryAvg", { country: countryName(country, named.find(n => n[0] === country)?.[1]) }),
+       perPerson[country], cssVar("--muted")],
+      [t("fp.worldAvg"), world, cssVar("--muted")],
+      [t("fp.target"), TARGET_2030, cssVar("--good")],
+    ];
+    const unit = t("fp.perYear");
+    Plotly.react("chart", [
+      // "You": one bar, split into coloured pieces
+      ...Object.entries(parts).map(([k, v]) => ({
+        type: "bar", orientation: "h", y: [you], x: [v], name: t(`fp.cat.${k}`),
+        marker: { color: CATS[k] }, hovertemplate: `%{x:.2f} ${unit}<extra>${t(`fp.cat.${k}`)}</extra>` })),
+      // The comparisons: plain bars
+      { type: "bar", orientation: "h", y: others.map(o => o[0]), x: others.map(o => o[1]),
+        marker: { color: others.map(o => o[2]) }, showlegend: false,
+        hovertemplate: `%{x:.2f} ${unit}<extra></extra>` },
+    ], {
+      ...PLOT_LAYOUT, barmode: "stack", hovermode: "closest",
+      yaxis: { autorange: "reversed", automargin: true }, xaxis: { title: { text: unit } },
+      legend: { orientation: "h", y: -0.3 },           // under the chart, clear of the bars
+      margin: { l: 10, r: 10, t: 10, b: 40 },
+    }, PLOT_CONFIG);
+  }
+
+  document.getElementById("form").addEventListener("input", draw);
+  draw();
+})();
+</script>
+</body>
+</html>

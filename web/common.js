@@ -1,6 +1,17 @@
 // Our Carbon Footprint: code shared by every page.
 // Each page loads web/i18n.js (translations), then this file, then its own script.
 
+// ---------- Light or dark? (the last choice, else the computer's setting) ----------
+const THEME = localStorage.getItem("theme") ||
+  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+document.documentElement.dataset.theme = THEME;      // style.css switches colours on this
+function setTheme(theme) {
+  localStorage.setItem("theme", theme);
+  location.reload();                                 // charts are redrawn in the new colours
+}
+// Read a colour from style.css, e.g. cssVar("--text"), so charts match the theme
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
 const SOURCES = {                      // OWID column -> [label in the chosen language, colour]
   coal_co2:           [t("src.coal_co2"),           "#4b4b4b"],
   oil_co2:            [t("src.oil_co2"),            "#c0603a"],
@@ -94,13 +105,22 @@ const sumArrays = arrays => arrays[0].map((_, i) => arrays.reduce((s, a) => s + 
 const PAGES = [                    // [file, icon, id, text key]
   ["index.html",       "globe",     "Home",        "nav.home"],
   ["leaderboard.html", "podium",    "Leaderboard", "nav.leaderboard"],
+  ["compare.html",     "compare",   "Compare",     "nav.compare"],
+  ["footprint.html",   "footprint", "Footprint",   "nav.footprint"],
+  ["accuracy.html",    "target",    "Accuracy",    "nav.accuracy"],
   ["articles.html",    "newspaper", "Articles",    "nav.articles"],
   ["community.html",   "chat",      "Community",   "nav.community"],
 ];
+const MOON = `<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"
+  fill="#f2c94c" stroke="#b8902a" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+const SUN = `<svg viewBox="0 0 24 24"><g stroke="#e0a526" stroke-width="2" stroke-linecap="round">
+  <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g>
+  <circle cx="12" cy="12" r="4.6" fill="#f2c94c" stroke="#b8902a" stroke-width="1.2"/></svg>`;
 
 function renderSidebar(active) {
   document.getElementById("sidebar").innerHTML = `
-    <a class="logo" href="index.html"><img src="assets/logo_wordmark.svg" alt="${t("site.name")}"></a>
+    <a class="logo" href="index.html"><img class="light" src="assets/logo_wordmark.svg" alt="${t("site.name")}"><img
+       class="dark" src="assets/logo_wordmark_dark.svg" alt="${t("site.name")}"></a>
     <nav>${PAGES.map(([href, icon, id, key]) => `
       <a href="${href}" class="${id === active ? "active" : ""}">
         <img src="assets/${icon}.svg" alt=""> ${t(key)}</a>`).join("")}
@@ -108,8 +128,10 @@ function renderSidebar(active) {
     <label class="lang"><span>${t("lang.label")}</span>
       <select id="lang-select">${Object.entries(LANGS).map(([code, name]) =>
         `<option value="${code}" ${code === LANG ? "selected" : ""}>${name}</option>`).join("")}
-      </select></label>`;
+      </select></label>
+    <button class="theme" id="theme-btn">${THEME === "dark" ? SUN + t("theme.light") : MOON + t("theme.dark")}</button>`;
   document.getElementById("lang-select").addEventListener("change", e => setLang(e.target.value));
+  document.getElementById("theme-btn").onclick = () => setTheme(THEME === "dark" ? "light" : "dark");
   applyI18n();                       // fill in the page's own data-i18n text too
 }
 
@@ -122,7 +144,11 @@ function pageHeader(icon, title, subtitle = "") {
 const PLOT_LAYOUT = {
   separators: LANG === "es" ? ",." : ".,",       // decimal mark, then thousands mark
   paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
-  font: { family: "system-ui, sans-serif", color: "#1f2328" },
+  font: { family: "system-ui, sans-serif", color: cssVar("--text") },
+  hoverlabel: { bgcolor: cssVar("--card"), bordercolor: cssVar("--border"), font: { color: cssVar("--text") } },
+  // Grid lines in every chart (a "template" still applies when a page sets its own axes)
+  template: { layout: { xaxis: { gridcolor: cssVar("--grid"), zerolinecolor: cssVar("--grid") },
+                        yaxis: { gridcolor: cssVar("--grid"), zerolinecolor: cssVar("--grid") } } },
   margin: { l: 60, r: 10, t: 10, b: 40 }, hovermode: "x unified",
   legend: { orientation: "h", y: 1.1 },
 };

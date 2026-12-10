@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How accurate is the forecast? · Our Carbon Footprint</title>
+  <link rel="icon" href="assets/globe.png">
+  <meta name="description" content="We tested our CO₂ forecast on the past: how far off was it, and is its range honest?">
+  <meta property="og:site_name" content="Our Carbon Footprint">
+  <meta property="og:title" content="How accurate is the forecast? · Our Carbon Footprint">
+  <meta property="og:description" content="We tested our CO₂ forecast on the past: how far off was it, and is its range honest?">
+  <meta property="og:image" content="https://ourcarbonfootprint.vercel.app/assets/og-image.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#d0502f">
+  <link rel="stylesheet" href="web/style.css">
+  <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
+  <script src="web/i18n.js"></script>
+  <script src="web/common.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside id="sidebar"></aside>
+  <main>
+    <div id="header"></div>
+    <div class="metrics" id="metrics"></div>
+
+    <h2 data-i18n="acc.errTitle"></h2>
+    <p data-i18n-html="acc.errText"></p>
+    <div id="err-chart" style="height:340px"></div>
+    <p class="notice" id="lesson"></p>
+
+    <h2 data-i18n="acc.rangeTitle"></h2>
+    <p id="range-text"></p>
+    <div id="range-chart" style="height:300px"></div>
+
+    <h2 id="ex-title"></h2>
+    <div style="max-width:320px"><select id="ex-country"></select></div>
+    <div id="ex-chart" style="height:380px"></div>
+    <p id="ex-error"></p>
+
+    <h2 data-i18n="acc.tableTitle"></h2>
+    <div class="two-col">
+      <div class="grow"><h3 data-i18n="acc.easiest"></h3><table id="easiest"></table></div>
+      <div class="grow"><h3 data-i18n="acc.hardest"></h3><table id="hardest"></table></div>
+    </div>
+    <p class="caption" id="caption" style="margin-top:20px"></p>
+  </main>
+</div>
+
+<script>
+renderSidebar("Accuracy");
+
+(async function () {
+  // accuracy.json is made by build_accuracy.py; summary.json has what really happened
+  const [acc, fc] = await Promise.all([getJSON("data/accuracy.json"), getJSON("data/summary.json"),
+                                       loadCountryNames()]);
+  const nameOf = iso => countryName(iso, fc[iso]?.name ?? iso);
+  const from = acc.origins[0], to = acc.origins.at(-1), exYear = acc.example_origin;
+  const H = Object.keys(acc.by_horizon).map(Number);
+  const at = (h, k) => acc.by_horizon[h][k];
+  const pct = v => fmt(v, 0) + "%";
+
+  document.getElementById("header").innerHTML =
+    pageHeader("target", t("nav.accuracy"), t("acc.subtitle", { from, to }));
+
+  // ---------- Headline numbers ----------
+  const card = (label, value) =>
+    `<div class="card metric"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+  const far = H.at(-1);
+  document.getElementById("metrics").innerHTML =
+    card(t("acc.m5"), pct(at(5, "ours"))) +
+    card(t("acc.m10", { h: far }), pct(at(far, "ours"))) +
+    card(t("acc.wins"), pct(acc.wins_vs_line_5y)) +
+    card(t("acc.inside"), pct(at(5, "inside")));
+
+  // ---------- Error by years ahead: ours vs the two simple rules ----------
+  const methods = [["ours", cssVar("--accent"), "solid"], ["line", "#3b82c4", "dash"],
+                   ["same", cssVar("--muted"), "dot"]];
+  Plotly.newPlot("err-chart", methods.map(([k, color, dash]) => ({
+    x: H, y: H.map(h => at(h, k)), name: t(`acc.${k}`), mode: "lines+markers",
+    line: { color, dash, width: k === "ours" ? 3 : 2 },
+    hovertemplate: `%{y:.1f}%<extra>${t(`acc.${k}`)}</extra>`,
+  })), { ...PLOT_LAYOUT, xaxis: { title: { text: t("acc.axisH") }, dtick: 1 },
+         yaxis: { title: { text: t("acc.axisErr") }, rangemode: "tozero" } }, PLOT_CONFIG);
+
+  // From how many years ahead does ours win, and keep winning?
+  let winsFrom = null;
+  for (let i = H.length - 1; i >= 0; i--) {
+    const h = H[i];
+    if (at(h, "ours") < at(h, "line") && at(h, "ours") < at(h, "same")) winsFrom = h; else break;
+  }
+  document.getElementById("lesson").innerHTML = t("acc.lesson", { h: winsFrom ?? "–" });
+  document.getElementById("lesson").hidden = winsFrom == null;
+
+  // ---------- Does the 80% range catch 80% of real values? ----------
+  document.getElementById("range-text").textContent = t("acc.rangeText", { pct: pct(at(5, "inside")) });
+  Plotly.newPlot("range-chart", [{
+    type: "bar", x: H, y: H.map(h => at(h, "inside")), marker: { color: cssVar("--accent") },
+    hovertemplate: "%{y:.0f}%<extra></extra>", showlegend: false,
+  }], { ...PLOT_LAYOUT, hovermode: "closest",
+        xaxis: { title: { text: t("acc.axisH") }, dtick: 1 },
+        yaxis: { title: { text: t("acc.insideAxis") }, range: [0, 100] },
+        shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 80, y1: 80,
+                   line: { color: cssVar("--good"), width: 2, dash: "dash" } }],
+        annotations: [{ xref: "paper", x: 1, y: 80, text: t("acc.goal"), showarrow: false,
+                        xanchor: "right", yanchor: "bottom", font: { color: cssVar("--good") } }],
+      }, PLOT_CONFIG);
+
+  // ---------- One country: the forecast made in 2015 vs what happened ----------
+  document.getElementById("ex-title").textContent = t("acc.exTitle", { year: exYear });
+  const exIsos = Object.keys(acc.examples).filter(iso => fc[iso])
+    .sort((a, b) => nameOf(a).localeCompare(nameOf(b), LOCALE));
+  const select = document.getElementById("ex-country");
+  select.innerHTML = exIsos.map(iso => `<option value="${iso}">${esc(nameOf(iso))}</option>`).join("");
+  select.value = exIsos.includes("USA") ? "USA" : exIsos[0];
+
+  function drawExample() {
+    const iso = select.value, ex = acc.examples[iso], e = fc[iso];
+    const start = exYear - 15;
+    const hist = e.years.map((y, i) => [y, e.values[i]]).filter(([y]) => y >= start);
+    const atStart = e.values[e.years.indexOf(exYear)];
+    Plotly.react("ex-chart", [
+      { x: [...ex.f_years, ...[...ex.f_years].reverse()], y: [...ex.high, ...[...ex.low].reverse()],
+        fill: "toself", fillcolor: "rgba(208,80,47,0.15)", line: { width: 0 },
+        name: t("chart.range"), hoverinfo: "skip" },
+      { x: hist.map(d => d[0]), y: hist.map(d => d[1]), name: t("acc.actual"), mode: "lines",
+        line: { color: cssVar("--text"), width: 2.5 } },
+      { x: [exYear, ...ex.f_years], y: [atStart, ...ex.forecast], name: t("acc.predicted", { year: exYear }), mode: "lines",
+        line: { color: cssVar("--accent"), width: 2.5, dash: "dash" } },
+      { x: [exYear, ...ex.f_years], y: [atStart, ...ex.line], name: t("acc.line"), mode: "lines",
+        line: { color: "#3b82c4", width: 1.5, dash: "dot" } },
+    ], { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") } },
+         shapes: [{ type: "line", x0: exYear, x1: exYear, yref: "paper", y0: 0, y1: 1,
+                    line: { color: cssVar("--muted"), width: 1, dash: "dot" } }] }, PLOT_CONFIG);
+    const err = acc.per_country_5y[iso];
+    document.getElementById("ex-error").innerHTML = err == null ? "" :
+      t("acc.exError", { country: esc(nameOf(iso)), err: pct(err) });
+  }
+  select.addEventListener("change", drawExample);
+  drawExample();
+
+  // ---------- Easiest and hardest ----------
+  const ranked = Object.entries(acc.per_country_5y).filter(([iso]) => fc[iso])
+    .sort((a, b) => a[1] - b[1]);
+  const table = list => `<thead><tr><th>${t("lb.country")}</th><th class="num">${t("acc.errCol")}</th></tr></thead>
+    <tbody>${list.map(([iso, err]) => `<tr onclick="location.href='${countryUrl(iso)}'">
+      <td><a href="${countryUrl(iso)}">${esc(nameOf(iso))}</a></td><td class="num">${pct(err)}</td></tr>`).join("")}</tbody>`;
+  document.getElementById("easiest").innerHTML = table(ranked.slice(0, 8));
+  document.getElementById("hardest").innerHTML = table(ranked.slice(-8).reverse());
+
+  document.getElementById("caption").textContent =
+    t("acc.caption", { from, to, n: acc.countries, mt: acc.min_mt });
+})();
+</script>
+</body>
+</html>

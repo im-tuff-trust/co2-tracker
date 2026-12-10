@@ -15,7 +15,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#d0502f">
   <link rel="stylesheet" href="web/style.css">
-  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
   <script src="web/i18n.js"></script>
   <script src="web/common.js"></script>
 </head>
@@ -54,7 +54,7 @@
 renderSidebar("Leaderboard");
 
 (async function () {
-  const [rows, fc] = await Promise.all([getCSV("data/latest.csv"), getJSON("data/forecasts.json"),
+  const [rows, fc] = await Promise.all([getCSV("data/latest.csv"), getJSON("data/summary.json"),
                                         loadCountryNames()]);
   const data = rows.filter(r => fc[r.iso_code])            // countries that have a page
     .map(r => ({ ...r, country: countryName(r.iso_code, r.country) }));   // in the chosen language

@@ -56,7 +56,7 @@ def round_coords(c):
 
 
 def main():
-    forecasts = json.load(open("data/forecasts.json"))
+    forecasts = json.load(open("data/summary.json"))
 
     # 1) Outlines for the globe, keeping only the fields the app uses
     big = download("ne_110m_admin_0_countries.geojson")

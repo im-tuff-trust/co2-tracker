@@ -15,7 +15,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#d0502f">
   <link rel="stylesheet" href="web/style.css">
-  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <!-- The "geo" build of Plotly: only the map chart types, about a third of the full download -->
+  <script src="https://cdn.plot.ly/plotly-geo-2.35.2.min.js"></script>
   <script src="web/i18n.js"></script>
   <script src="web/common.js"></script>
 </head>
@@ -28,6 +29,12 @@
       <div class="grow">
         <div class="toggle">
           <button id="btn2d" data-i18n="home.2d">2D map</button><button id="btn3d" data-i18n="home.3d">3D globe</button>
+        </div>
+        <div class="timeline">
+          <button id="play" title=""></button>
+          <input type="range" id="year" aria-labelledby="year-label">
+          <span class="year" id="year-label"></span>
+          <span class="tag" id="fc-tag" data-i18n="home.forecastTag" hidden></span>
         </div>
         <div id="map"></div>
         <div id="globe" hidden></div>
@@ -49,18 +56,30 @@ renderSidebar("Home");
 
 (async function () {
   const [fc, small] = await Promise.all([
-    getJSON("data/forecasts.json"), getJSON("data/small_countries.json"), loadCountryNames()]);
+    getJSON("data/summary.json"), getJSON("data/small_countries.json"), loadCountryNames()]);
   small.forEach(s => s.name = countryName(s.iso, s.name));       // in the chosen language
 
   // One entry per country with its latest emissions
   const latest = Object.entries(fc).map(([iso, e]) => ({
-    iso, name: countryName(iso, e.name), english: e.name, year: e.co2.years.at(-1), co2: e.co2.values.at(-1) }));
+    iso, name: countryName(iso, e.name), english: e.name, year: e.years.at(-1), co2: e.values.at(-1) }));
   const year = Math.max(...latest.map(d => d.year));
-  const co2By = Object.fromEntries(latest.map(d => [d.iso, d.co2]));
+
+  // ---------- Every year, past and forecast: valueIn[iso][year] ----------
+  const valueIn = {};
+  for (const [iso, e] of Object.entries(fc)) {
+    valueIn[iso] = {};
+    e.years.forEach((y, i) => valueIn[iso][y] = e.values[i]);
+    e.f_years.forEach((y, i) => valueIn[iso][y] = e.forecast[i]);
+  }
+  const firstYear = Math.min(...Object.values(fc).map(e => e.years[0]));
+  const lastYear = Math.max(...Object.values(fc).map(e => e.f_years.at(-1)));
+  let shownYear = year;
+  let co2By = {};                   // iso -> emissions in the year on the slider
+  const setCo2By = y => co2By = Object.fromEntries(latest.map(d => [d.iso, valueIn[d.iso][y] ?? null]));
+  setCo2By(shownYear);
 
   document.getElementById("header").innerHTML =
     pageHeader("globe", t("site.name"), t("home.subtitle", { year: year + 10 }));
-  document.getElementById("map-caption").textContent = t("home.caption", { year });
 
   // ---------- Search box and biggest emitters ----------
   // Search works with the translated name and the English one
@@ -78,30 +97,30 @@ renderSidebar("Home");
 
   // ---------- 2D map (Plotly) ----------
   function draw2D() {
-    const withData = small.filter(s => s.has_data), noData = small.filter(s => !s.has_data);
+    const noData = small.filter(s => !s.has_data);
     const colorbar = { title: t("unit.mt"), tickvals: [-1, 0, 1, 2, 3, 4], len: 0.6, thickness: 12,
                        ticktext: ["0.1", "1", "10", "100", "1k", "10k"] };
+    const line = cssVar("--bg");                 // borders match the page background
     Plotly.newPlot("map", [
-      { type: "choropleth", locations: latest.map(d => d.iso), z: latest.map(d => Math.log10(d.co2)),
+      { type: "choropleth", locations: latest.map(d => d.iso), ...mapValues(),
         zmin: LOG_MIN, zmax: LOG_MAX, colorscale: ORRD_PLOTLY, colorbar,
-        text: latest.map(d => d.name), customdata: latest.map(d => d.co2),
+        text: latest.map(d => d.name),
         hovertemplate: `<b>%{text}</b><br>%{customdata:,.1f} ${t("unit.mt")}<extra></extra>`,
-        marker: { line: { color: "#ffffff", width: 0.4 } } },
+        marker: { line: { color: line, width: 0.4 } } },
       // Countries too small to draw: dots on the same colour scale
       { type: "scattergeo", lat: withData.map(s => s.lat), lon: withData.map(s => s.lon),
         text: withData.map(s => s.name), customdata: withData.map(s => s.iso),
-        marker: { size: 7, color: withData.map(s => emissionColor(co2By[s.iso])),
-                  line: { color: "white", width: 1 } },
+        marker: { size: 7, color: dotColors(), line: { color: line, width: 1 } },
         hovertemplate: "<b>%{text}</b><extra></extra>", showlegend: false },
       { type: "scattergeo", lat: noData.map(s => s.lat), lon: noData.map(s => s.lon),
         text: noData.map(s => s.name), customdata: noData.map(s => s.iso),
-        marker: { size: 7, color: "#b5b0a8", line: { color: "white", width: 1 } },
+        marker: { size: 7, color: "#b5b0a8", line: { color: line, width: 1 } },
         hovertemplate: `<b>%{text}</b><br>${t("noSeparateData")}<extra></extra>`, showlegend: false },
     ], {
       ...PLOT_LAYOUT, margin: { l: 0, r: 0, t: 0, b: 0 }, hovermode: "closest",
       geo: { projection: { type: "natural earth" }, lataxis: { range: [-58, 85] },   // skip Antarctica
              showframe: false, showcoastlines: false,
-             showland: true, landcolor: "#ece8e0", bgcolor: "rgba(0,0,0,0)" },
+             showland: true, landcolor: cssVar("--map-land"), bgcolor: "rgba(0,0,0,0)" },
     }, PLOT_CONFIG);
 
     // Click: the choropleth gives a 'location', the dots carry the code in 'customdata'
@@ -111,6 +130,56 @@ renderSidebar("Home");
       if (iso) location.href = countryUrl(iso);
     });
   }
+
+  // Colours for the year on the slider (no value that year = no colour)
+  const withData = small.filter(s => s.has_data);
+  function mapValues() {
+    return { z: latest.map(d => co2By[d.iso] ? Math.log10(co2By[d.iso]) : null),
+             customdata: latest.map(d => co2By[d.iso]) };
+  }
+  // The globe's colours: new functions each time, so globe.gl knows to repaint
+  const capColor = f => co2By[f.properties.iso] ? emissionColor(co2By[f.properties.iso], 0.6)
+                                                : "rgba(181,176,168,0.35)";
+  const pointColor = s => co2By[s.iso] ? emissionColor(co2By[s.iso]) : "#b5b0a8";
+  function dotColors() {
+    return withData.map(s => co2By[s.iso] ? emissionColor(co2By[s.iso]) : "#b5b0a8");
+  }
+
+  // ---------- Time slider ----------
+  const slider = document.getElementById("year"), playBtn = document.getElementById("play");
+  const PLAY = `<svg viewBox="0 0 20 20" width="14" height="14"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg>`;
+  const PAUSE = `<svg viewBox="0 0 20 20" width="14" height="14"><path d="M4 3h4v14H4zM12 3h4v14h-4z" fill="currentColor"/></svg>`;
+  Object.assign(slider, { min: firstYear, max: lastYear, step: 1, value: shownYear });
+
+  function showYear(y) {
+    shownYear = y;
+    setCo2By(y);
+    document.getElementById("year-label").textContent = y;
+    document.getElementById("fc-tag").hidden = y <= year;
+    document.getElementById("map-caption").textContent =
+      t("home.caption", { year: y }) + " " + t("home.slider", { year });
+    const v = mapValues();
+    if (document.getElementById("map").data) {           // 2D map already drawn
+      Plotly.restyle("map", { z: [v.z], customdata: [v.customdata] }, [0]);
+      Plotly.restyle("map", { "marker.color": [dotColors()] }, [1]);
+    }
+    if (globe) globe.polygonCapColor(capColor).pointColor(pointColor);   // repaint the globe
+  }
+  slider.addEventListener("input", () => { stop(); showYear(Number(slider.value)); });
+
+  let timer = null;
+  function stop() { clearInterval(timer); timer = null; playBtn.innerHTML = PLAY; playBtn.title = t("home.play"); }
+  playBtn.onclick = () => {
+    if (timer) return stop();
+    if (shownYear >= lastYear) showYear(firstYear);
+    playBtn.innerHTML = PAUSE; playBtn.title = t("home.pause");
+    timer = setInterval(() => {
+      if (shownYear >= lastYear) return stop();
+      slider.value = shownYear + 1;
+      showYear(shownYear + 1);
+    }, 180);
+  };
+  stop();
 
   // ---------- 3D globe (globe.gl, loaded only when first needed) ----------
   let globe = null;
@@ -131,8 +200,7 @@ renderSidebar("Home");
       .globeImageUrl("assets/blue_marble.jpg")          // NASA satellite photo
       // Countries: see-through colour on top of the satellite image
       .polygonsData(shapes.features)
-      .polygonCapColor(f => co2By[f.properties.iso] ? emissionColor(co2By[f.properties.iso], 0.6)
-                                                    : "rgba(181,176,168,0.35)")
+      .polygonCapColor(capColor)
       .polygonSideColor(() => "rgba(0,0,0,0.2)")
       .polygonStrokeColor(() => "rgba(255,255,255,0.35)")
       .polygonAltitude(0.005)
@@ -141,7 +209,7 @@ renderSidebar("Home");
       // Small countries: dots
       .pointsData(small)
       .pointLat("lat").pointLng("lon").pointAltitude(0.01).pointRadius(0.45)
-      .pointColor(s => s.has_data ? emissionColor(co2By[s.iso]) : "#b5b0a8")
+      .pointColor(pointColor)
       .pointLabel(s => label(s.name, co2By[s.iso]));
     // Fit the globe to its box: full width, and square-ish on phones
     const fit = () => {
@@ -174,7 +242,7 @@ renderSidebar("Home");
       const spot = globe.toGlobeCoords(e.clientX - box.left, e.clientY - box.top);
       if (!spot) return;                                  // clicked space, not Earth
       const iso = dotAt(spot.lat, spot.lng) || countryAt(shapes.features, spot.lat, spot.lng);
-      if (iso && (co2By[iso] || NO_SEPARATE_DATA[iso])) location.href = countryUrl(iso);
+      if (iso && (fc[iso] || NO_SEPARATE_DATA[iso])) location.href = countryUrl(iso);
     });
 
     function dotAt(lat, lng) {                            // nearest dot within ~1.2°
@@ -220,6 +288,7 @@ renderSidebar("Home");
   document.getElementById("btn2d").onclick = () => show("2d");
   document.getElementById("btn3d").onclick = () => show("3d");
   draw2D();
+  showYear(shownYear);
   show(localStorage.getItem("mapView") || "2d");
 })();
 </script>

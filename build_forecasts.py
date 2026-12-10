@@ -3,12 +3,12 @@ using the data and forecast() from final_project.py.
 
     python build_forecasts.py
 
-Writes data/latest.csv (each country's latest year: total, sources, population)
-and data/forecasts.json:
-    {"USA": {"name": "United States",
-             "co2": {...forecast dict...},
-             "sources": {"coal_co2": {...}, "oil_co2": {...}, ...}},
-     ...}
+Writes data/latest.csv (each country's latest year: total, sources, population),
+and the forecasts in two sizes, so pages only download what they need:
+    data/summary.json      every country: name, history and total forecast (map, leaderboard)
+    data/country/USA.json  one country in full, sources too (country page):
+        {"name": "United States", "co2": {...forecast dict...},
+         "sources": {"coal_co2": {...}, "oil_co2": {...}, ...}}
 """
 import json
 import warnings
@@ -52,9 +52,23 @@ def build():
         out[iso] = entry
         print(f"[{i}/{len(countries)}] {name}: {len(entry['sources'])} sources")
 
-    Path("data").mkdir(exist_ok=True)
-    Path("data/forecasts.json").write_text(json.dumps(out))
-    print(f"Saved {len(out)} countries to data/forecasts.json")
+    save(out)
+
+
+def save(out):
+    """Write the small summary file and one file per country."""
+    folder = Path("data/country")
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.json"):           # countries that dropped out
+        old.unlink()
+    summary = {}
+    for iso, e in out.items():
+        (folder / f"{iso}.json").write_text(json.dumps(e, separators=(",", ":")))
+        c = e["co2"]
+        summary[iso] = {"name": e["name"], "years": c["years"], "values": c["values"],
+                        "f_years": c["f_years"], "forecast": c["forecast"]}
+    Path("data/summary.json").write_text(json.dumps(summary, separators=(",", ":")))
+    print(f"Saved {len(out)} countries to data/summary.json and data/country/")
 
 
 if __name__ == "__main__":

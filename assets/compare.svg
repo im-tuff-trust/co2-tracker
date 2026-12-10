@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="panL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ef8a5f"/><stop offset="1" stop-color="#c0442a"/></linearGradient>
+    <linearGradient id="panR" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fb3e8"/><stop offset="1" stop-color="#2471b3"/></linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c99a3a"/><stop offset="0.5" stop-color="#f2c94c"/><stop offset="1" stop-color="#c99a3a"/></linearGradient>
+  </defs>
+  <!-- A balance scale, tipped a little: one side weighs more -->
+  <rect x="29.5" y="12" width="5" height="40" rx="2" fill="url(#brass)" stroke="#8a6620" stroke-width="1"/>
+  <path d="M18 58 Q32 50 46 58 Z" fill="url(#brass)" stroke="#8a6620" stroke-width="1" stroke-linejoin="round"/>
+  <g transform="rotate(-8 32 14)">
+    <rect x="8" y="12" width="48" height="4" rx="2" fill="url(#brass)" stroke="#8a6620" stroke-width="1"/>
+    <!-- strings -->
+    <g stroke="#8a6620" stroke-width="1" fill="none">
+      <path d="M12 16 L6 34 M12 16 L18 34"/>
+      <path d="M52 16 L46 34 M52 16 L58 34"/>
+    </g>
+    <!-- pans: a heavier orange load on the left, a lighter blue one on the right -->
+    <path d="M4 34 H20 Q20 41 12 41 Q4 41 4 34 Z" fill="url(#panL)" stroke="#8f2f1c" stroke-width="1"/>
+    <path d="M44 34 H60 Q60 41 52 41 Q44 41 44 34 Z" fill="url(#panR)" stroke="#0d3a66" stroke-width="1"/>
+    <circle cx="12" cy="30" r="4" fill="#4b4b4b" stroke="#222" stroke-width="0.8"/>
+    <circle cx="52" cy="31.5" r="2.5" fill="#4b4b4b" stroke="#222" stroke-width="0.8"/>
+  </g>
+  <circle cx="32" cy="13" r="3.2" fill="#f2c94c" stroke="#8a6620" stroke-width="1"/>
+</svg>

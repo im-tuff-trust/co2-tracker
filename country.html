@@ -15,7 +15,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#d0502f">
   <link rel="stylesheet" href="web/style.css">
-  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <!-- The "basic" build of Plotly: line and bar charts only, a quarter of the full download -->
+  <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
   <script src="web/i18n.js"></script>
   <script src="web/common.js"></script>
 </head>
@@ -26,12 +27,17 @@
     <a class="back" href="index.html" data-i18n="back.map">← World map</a>
     <h1 id="name"></h1>
     <p class="subtitle" id="rank"></p>
+    <p><a class="btn" id="compare-link" data-i18n="country.compare"></a></p>
     <div class="metrics" id="metrics"></div>
     <div id="forecast-chart" style="height:380px"></div>
 
     <h2 data-i18n="whatif.title">What if?</h2>
     <p data-i18n-html="whatif.intro"></p>
-    <div id="presets" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px"></div>
+    <div id="presets" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px"></div>
+    <div class="share-row">
+      <button id="share" data-i18n="share.copy"></button>
+      <span class="caption" id="share-msg" data-i18n="share.hint"></span>
+    </div>
     <div class="two-col">
       <div style="width:300px" id="sliders"></div>
       <div class="grow">
@@ -66,9 +72,11 @@ function metric(label, value, delta) {
 }
 
 (async function () {
-  const [fc] = await Promise.all([getJSON("data/forecasts.json"), loadCountryNames()]);
+  // summary.json: every country (for names and rank); data/country/XXX.json: this one in full
+  const params = new URLSearchParams(location.search);
+  const iso = (params.get("iso") || "").toUpperCase();
+  const [fc] = await Promise.all([getJSON("data/summary.json"), loadCountryNames()]);
   const nameOf = code => countryName(code, fc[code]?.name);
-  const iso = (new URLSearchParams(location.search).get("iso") || "").toUpperCase();
   const page = document.getElementById("page");
 
   // ---------- Monaco, San Marino, Vatican ----------
@@ -85,12 +93,13 @@ function metric(label, value, delta) {
     return;
   }
 
-  const entry = fc[iso], total = entry.co2, sources = entry.sources;
+  const entry = await getJSON(`data/country/${iso}.json`), total = entry.co2, sources = entry.sources;
+  document.getElementById("compare-link").href = `compare.html?c=${iso}`;
   document.title = `${nameOf(iso)} · ${t("site.name")}`;
   document.getElementById("name").textContent = nameOf(iso);
 
   // Rank and share of the world
-  const latestAll = Object.entries(fc).map(([k, e]) => [k, e.co2.values.at(-1)])
+  const latestAll = Object.entries(fc).map(([k, e]) => [k, e.values.at(-1)])
     .sort((a, b) => b[1] - a[1]);
   const rank = latestAll.findIndex(([k]) => k === iso) + 1;
   const share = total.values.at(-1) / latestAll.reduce((s, [, v]) => s + v, 0) * 100;
@@ -109,8 +118,12 @@ function metric(label, value, delta) {
         <span class="val" id="v_${s}">0</span></div>
       <input type="range" id="r_${s}" min="-30" max="10" step="1" value="0">
     </div>`).join("") || `<p class='notice'>${t("whatif.notEnough")}</p>`;
+  // A shared link carries the sliders in the address: ?iso=CHN&coal=-25&oil=-8
+  const short = s => s.replace(/_co2$/, "");
   srcKeys.forEach(s => {
-    rates[s] = 0;
+    const fromLink = Number(params.get(short(s)));
+    rates[s] = Number.isFinite(fromLink) ? Math.max(-30, Math.min(10, Math.round(fromLink))) : 0;
+    document.getElementById(`r_${s}`).value = rates[s];
     document.getElementById(`r_${s}`).addEventListener("input", e => {
       rates[s] = Number(e.target.value); update();
     });
@@ -126,8 +139,27 @@ function metric(label, value, delta) {
     update();
   });
 
+  // ---------- Share: put the sliders in the address, then copy it ----------
+  function linkToThis() {
+    const url = new URL(location.href);
+    url.search = "";
+    url.searchParams.set("iso", iso);
+    srcKeys.forEach(s => { if (rates[s]) url.searchParams.set(short(s), rates[s]); });
+    return url.toString();
+  }
+  document.getElementById("share").onclick = async () => {
+    const msg = document.getElementById("share-msg");
+    try {
+      await navigator.clipboard.writeText(linkToThis());
+      msg.textContent = t("share.copied");
+    } catch {
+      msg.textContent = linkToThis();            // no clipboard access: show it to copy by hand
+    }
+  };
+
   // ---------- Redraw everything (runs on every slider move) ----------
   function update() {
+    history.replaceState(null, "", linkToThis());   // the address always matches the sliders
     srcKeys.forEach(s => document.getElementById(`v_${s}`).textContent =
       (rates[s] > 0 ? "+" : "") + rates[s]);
     const hasSources = srcKeys.length > 0;
@@ -151,12 +183,12 @@ function metric(label, value, delta) {
       { x: [...fYears, ...[...fYears].reverse()], y: [...total.high, ...[...total.low].reverse()],
         fill: "toself", fillcolor: "rgba(208,80,47,0.15)", line: { width: 0 },
         name: t("chart.range"), hoverinfo: "skip" },
-      { x: total.years, y: total.values, name: t("chart.history"), line: { color: "#333", width: 2 } },
+      { x: total.years, y: total.values, name: t("chart.history"), line: { color: cssVar("--text"), width: 2 } },
       { x: [lastYear, ...fYears], y: [lastVal, ...total.forecast], name: t("chart.forecast"),
-        mode: "lines", line: { color: "#d0502f", dash: "dash", width: 2 } },
+        mode: "lines", line: { color: cssVar("--accent"), dash: "dash", width: 2 } },
     ];
     if (active) traces.push({ x: [lastYear, ...fYears], y: [lastVal, ...whatIf], name: t("chart.whatIf"),
-                              mode: "lines", line: { color: "#2e9e5b", width: 3 } });
+                              mode: "lines", line: { color: cssVar("--good"), width: 3 } });
     Plotly.react("forecast-chart", traces,
                  { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") } } }, PLOT_CONFIG);
     if (!hasSources) return;
@@ -166,7 +198,7 @@ function metric(label, value, delta) {
       ...srcKeys.map(s => ({ x: fYears, y: scenario[s], name: SOURCES[s][0], stackgroup: "one",
                              line: { width: 0.5, color: SOURCES[s][1] } })),
       { x: fYears, y: baseline, name: t("chart.bau"),
-        line: { color: "black", dash: "dash", width: 2 } },
+        line: { color: cssVar("--text"), dash: "dash", width: 2 } },
     ], { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") } } }, PLOT_CONFIG);
 
     const saved = baseline.at(-1) - scenTotal.at(-1);

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compare countries · Our Carbon Footprint</title>
+  <link rel="icon" href="assets/globe.png">
+  <meta name="description" content="Compare up to four countries' CO₂ emissions side by side: history and forecast to 2035.">
+  <meta property="og:site_name" content="Our Carbon Footprint">
+  <meta property="og:title" content="Compare countries · Our Carbon Footprint">
+  <meta property="og:description" content="Compare up to four countries' CO₂ emissions side by side: history and forecast to 2035.">
+  <meta property="og:image" content="https://ourcarbonfootprint.vercel.app/assets/og-image.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#d0502f">
+  <link rel="stylesheet" href="web/style.css">
+  <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js"></script>
+  <script src="web/i18n.js"></script>
+  <script src="web/common.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside id="sidebar"></aside>
+  <main>
+    <div id="header"></div>
+
+    <div class="picker">
+      <span id="chips" style="display:contents"></span>
+      <input id="add" type="search" list="country-list" data-i18n-placeholder="cmp.add">
+      <datalist id="country-list"></datalist>
+    </div>
+    <p class="caption" id="msg"></p>
+
+    <div class="toggle">
+      <button id="mode-abs" data-i18n="cmp.abs"></button><button id="mode-index"></button>
+    </div>
+    <div id="chart" style="height:440px"></div>
+    <p class="caption" data-i18n="cmp.caption"></p>
+
+    <table>
+      <thead><tr><th data-i18n="lb.country"></th><th class="num" id="h-last"></th>
+        <th class="num" id="h-end"></th><th class="num" id="h-change"></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+</div>
+
+<script>
+renderSidebar("Compare");
+
+const MAX = 4;
+const COLORS = ["#d0502f", "#3b82c4", "#2e9e5b", "#7a5ea8"];   // one per country, in order
+const INDEX_YEAR = 2000;          // "change since" compares every year with this one
+
+(async function () {
+  const [fc] = await Promise.all([getJSON("data/summary.json"), loadCountryNames()]);
+  const nameOf = iso => countryName(iso, fc[iso].name);
+  const lastYear = Math.max(...Object.values(fc).map(e => e.years.at(-1)));
+  const endYear = Math.max(...Object.values(fc).map(e => e.f_years.at(-1)));
+
+  document.getElementById("header").innerHTML =
+    pageHeader("compare", t("nav.compare"), t("cmp.subtitle", { n: MAX, year: endYear }));
+  document.getElementById("mode-index").textContent = t("cmp.index", { year: INDEX_YEAR });
+  document.getElementById("h-last").textContent = `${lastYear} (${t("unit.mtShort")})`;
+  document.getElementById("h-end").textContent = `${endYear} (${t("unit.mtShort")})`;
+  document.getElementById("h-change").textContent = t("cmp.change", { year: endYear });
+
+  // ---------- Which countries? From the address (?c=CHN,USA), else three big ones ----------
+  const fromLink = new URLSearchParams(location.search).get("c");
+  let chosen = (fromLink ?? "CHN,USA,IND").toUpperCase().split(",")
+    .filter(iso => fc[iso]).slice(0, MAX);
+  chosen = [...new Set(chosen)];
+  let mode = "abs";
+
+  // Search box: translated and English names both work
+  const byName = {};
+  for (const iso of Object.keys(fc)) { byName[nameOf(iso)] = iso; byName[fc[iso].name] = iso; }
+  document.getElementById("country-list").innerHTML = Object.keys(fc).map(nameOf)
+    .sort((a, b) => a.localeCompare(b, LOCALE)).map(n => `<option value="${esc(n)}">`).join("");
+  const addBox = document.getElementById("add");
+  addBox.addEventListener("change", () => {
+    const iso = byName[addBox.value];
+    addBox.value = "";
+    if (!iso || chosen.includes(iso)) return;
+    if (chosen.length >= MAX) {
+      document.getElementById("msg").textContent = t("cmp.max", { n: MAX });
+      return;
+    }
+    chosen.push(iso);
+    draw();
+  });
+
+  // Remove buttons on the chips (one listener for all of them)
+  document.getElementById("chips").addEventListener("click", e => {
+    const btn = e.target.closest("[data-remove]");
+    if (!btn) return;
+    chosen = chosen.filter(iso => iso !== btn.dataset.remove);
+    draw();
+  });
+
+  for (const m of ["abs", "index"])
+    document.getElementById(`mode-${m}`).onclick = () => { mode = m; draw(); };
+
+  // ---------- Draw ----------
+  function draw() {
+    document.getElementById("msg").textContent = chosen.length ? "" : t("cmp.empty");
+    history.replaceState(null, "", `?c=${chosen.join(",")}`);   // shareable address
+    document.getElementById("mode-abs").classList.toggle("on", mode === "abs");
+    document.getElementById("mode-index").classList.toggle("on", mode === "index");
+
+    document.getElementById("chips").innerHTML = chosen.map((iso, i) => `
+      <span class="chip"><span class="dot" style="background:${COLORS[i]}"></span>
+        <a href="${countryUrl(iso)}">${esc(nameOf(iso))}</a>
+        <button data-remove="${iso}" title="${t("cmp.remove")}" aria-label="${t("cmp.remove")}">×</button></span>`).join("");
+
+    // In "change since 2000" mode every value is divided by that year's value, times 100
+    const scale = e => {
+      if (mode === "abs") return 1;
+      const i = e.years.indexOf(INDEX_YEAR);
+      return i >= 0 ? 100 / e.values[i] : null;
+    };
+    const traces = chosen.flatMap((iso, i) => {
+      const e = fc[iso], k = scale(e), name = nameOf(iso);
+      if (k == null) return [];
+      return [
+        { x: e.years, y: e.values.map(v => v * k), name, legendgroup: iso, mode: "lines",
+          line: { color: COLORS[i], width: 2.5 } },
+        { x: [e.years.at(-1), ...e.f_years], y: [e.values.at(-1), ...e.forecast].map(v => v * k),
+          name, legendgroup: iso, showlegend: false, mode: "lines", line: { color: COLORS[i], width: 2.5, dash: "dash" } },
+      ];
+    });
+    const yTitle = mode === "abs" ? t("unit.mt") : t("cmp.indexAxis", { year: INDEX_YEAR });
+    Plotly.react("chart", traces, {
+      ...PLOT_LAYOUT, yaxis: { title: { text: yTitle }, rangemode: "tozero" },
+      shapes: [{ type: "line", x0: lastYear, x1: lastYear, yref: "paper", y0: 0, y1: 1,
+                 line: { color: cssVar("--muted"), width: 1, dash: "dot" } }],
+    }, PLOT_CONFIG);
+
+    document.getElementById("rows").innerHTML = chosen.map((iso, i) => {
+      const e = fc[iso], last = e.values.at(-1), end = e.forecast.at(-1);
+      const change = (end - last) / last * 100;
+      return `<tr onclick="location.href='${countryUrl(iso)}'">
+        <td><span class="dot" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${COLORS[i]}"></span>
+            ${esc(nameOf(iso))}</td>
+        <td class="num">${fmt(last)}</td><td class="num">${fmt(end)}</td>
+        <td class="num"><span class="delta ${change > 0 ? "up" : "down"}" style="font-size:0.9rem">
+          ${change > 0 ? "↑" : "↓"} ${fmt(Math.abs(change))}%</span></td></tr>`;
+    }).join("");
+  }
+  draw();
+})();
+</script>
+</body>
+</html>
