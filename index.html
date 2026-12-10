@@ -176,16 +176,17 @@ renderSidebar("Home");
     .join("");
 
   // ---------- 2D map (Plotly) ----------
-  const BORDER = 1.2;              // border line width between countries, in pixels
+  const BORDER = 2.5;              // border line width between countries, in pixels (thick and dark)
+  const BORDER_INSIDE = 0.8;       // ... and between the parts of one empire
   function draw2D() {
     const noData = small.filter(s => !s.has_data);
     const colorbar = { title: t("unit.mt"), tickvals: [-1, 0, 1, 2, 3, 4], len: 0.6, thickness: 12,
                        ticktext: ["0.1", "1", "10", "100", "1k", "10k"] };
-    const line = cssVar("--bg");                 // borders match the page background
+    const line = cssVar("--map-border");         // dark border lines
     Plotly.newPlot("map", [
       { type: "choropleth", locations: mapIsos, ...mapValues(),
         zmin: LOG_MIN, zmax: LOG_MAX, colorscale: ORRD_PLOTLY, colorbar,
-        hovertemplate: "%{text}<extra></extra>", marker: { line: { width: BORDER } } },
+        hovertemplate: "%{text}<extra></extra>", marker: { line: { color: cssVar("--map-border"), width: BORDER } } },
       // Countries too small to draw: dots on the same colour scale
       { type: "scattergeo", lat: withData.map(s => s.lat), lon: withData.map(s => s.lon),
         customdata: withData.map(s => s.iso), ...dotValues(),
@@ -198,7 +199,7 @@ renderSidebar("Home");
       { type: "choropleth", geojson: { type: "FeatureCollection", features: [] }, locations: [], z: [],
         featureidkey: "properties.iso", zmin: LOG_MIN, zmax: LOG_MAX, colorscale: ORRD_PLOTLY,
         showscale: false, visible: false,
-        hovertemplate: "%{text}<extra></extra>", marker: { line: { width: BORDER } } },
+        hovertemplate: "%{text}<extra></extra>", marker: { line: { color: cssVar("--map-border"), width: BORDER } } },
     ], {
       ...PLOT_LAYOUT, margin: { l: 0, r: 0, t: 0, b: 0 }, hovermode: "closest",
       geo: { projection: { type: "natural earth" }, lataxis: { range: [-58, 85] },   // skip Antarctica
@@ -217,22 +218,22 @@ renderSidebar("Home");
   // Colours for the year on the slider (no value that year = no colour)
   const withData = small.filter(s => s.has_data);
   function mapValues() {
-    // Inside an empire the borders take the fill colour, so its parts look like one
-    const line = cssVar("--bg");
+    // Dark borders everywhere: thick between countries, thinner inside an empire
     return { z: ids.map(id => co2By[id] ? Math.log10(co2By[id]) : null),
              text: ids.map(id => hoverText(id)),
-             "marker.line.color": ids.map(id => partOf[id] && co2By[id] ? emissionColor(co2By[id]) : line) };
+             "marker.line.width": ids.map(id => partOf[id] ? BORDER_INSIDE : BORDER) };
   }
   function dotValues() {
     return { text: withData.map(s => hoverText(s.iso, s.name)),
-             marker: { size: 7, line: { color: cssVar("--bg"), width: 1 },
+             marker: { size: 7, line: { color: cssVar("--map-border"), width: 1.5 },
                        color: withData.map(s => co2By[s.iso] ? emissionColor(co2By[s.iso]) : "#b5b0a8") } };
   }
   // The globe's colours: new functions each time, so globe.gl knows to repaint
   const capColor = f => co2By[f.properties.iso] ? emissionColor(co2By[f.properties.iso], 0.6)
                                                 : "rgba(181,176,168,0.35)";
   const pointColor = s => co2By[s.iso] ? emissionColor(co2By[s.iso]) : "#b5b0a8";
-  const strokeColor = f => partOf[f.properties.iso] ? "rgba(255,255,255,0)" : "rgba(255,255,255,0.9)";
+  // Globe borders: dark lines, plus raised countries with dark sides, so the borders read as thick
+  const strokeColor = f => partOf[f.properties.iso] ? "rgba(0,0,0,0.35)" : "rgba(0,0,0,0.95)";
   const polygonLabel = f => hoverText(f.properties.iso, f.properties.name);
   let countryShapes = [];
   const globeShapes = () => historyMode(shownYear) ? ids.map(id => unitOf[id].feature) : countryShapes;
@@ -260,7 +261,7 @@ renderSidebar("Home");
         Plotly.restyle("map", { geojson: [{ type: "FeatureCollection", features: ids.map(id => unitOf[id].feature) }],
                                 locations: [ids] }, [3]);
       }
-      Plotly.restyle("map", { z: [v.z], text: [v.text], "marker.line.color": [v["marker.line.color"]] }, [trace]);
+      Plotly.restyle("map", { z: [v.z], text: [v.text], "marker.line.width": [v["marker.line.width"]] }, [trace]);
       if (!hm) {
         const d = dotValues();
         Plotly.restyle("map", { text: [d.text], "marker.color": [d.marker.color] }, [1]);
@@ -311,9 +312,9 @@ renderSidebar("Home");
       // Countries: see-through colour on top of the satellite image
       .polygonsData(globeShapes())
       .polygonCapColor(capColor)
-      .polygonSideColor(() => "rgba(0,0,0,0.2)")
+      .polygonSideColor(() => "rgba(0,0,0,0.85)")
       .polygonStrokeColor(strokeColor)
-      .polygonAltitude(0.005)
+      .polygonAltitude(0.012)
       .polygonLabel(polygonLabel)
       // Small countries: dots
       .pointsData(small)

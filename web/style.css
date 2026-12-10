@@ -20,6 +20,7 @@
   --down-bg: #e3f4e9;   --down-text: #1d7a43;
   --map-land: #ece8e0;  /* countries with no data on the 2D map */
   --grid: #e9e5dd;      /* chart grid lines */
+  --map-border: #2b2622; /* border lines between countries on the map */
   color-scheme: light;
 }
 /* Dark mode: the same names, darker values. common.js sets data-theme. */
@@ -43,6 +44,7 @@
   --down-bg: #1c3a29;   --down-text: #7ddca2;
   --map-land: #2b2f36;
   --grid: #30343b;
+  --map-border: #000000;
   color-scheme: dark;
 }
 
