@@ -16,6 +16,7 @@
   <meta name="theme-color" content="#d0502f">
   <link rel="stylesheet" href="web/style.css">
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="web/i18n.js"></script>
   <script src="web/common.js"></script>
 </head>
 <body>
@@ -26,25 +27,25 @@
 
     <div class="card" style="display:flex; gap:32px; flex-wrap:wrap; margin-bottom:20px">
       <div>
-        <div><b>Measure</b></div>
-        <label><input type="radio" name="measure" value="total" checked> Total</label>
-        <label><input type="radio" name="measure" value="pp"> Per person</label>
-        <div style="margin-top:8px"><label title="Per person, tiny oil states and islands fill the top spots">
-          <input type="checkbox" id="big"> Only countries over 1 million people</label></div>
+        <div><b data-i18n="lb.measure">Measure</b></div>
+        <label><input type="radio" name="measure" value="total" checked> <span data-i18n="lb.total">Total</span></label>
+        <label><input type="radio" name="measure" value="pp"> <span data-i18n="lb.pp">Per person</span></label>
+        <div style="margin-top:8px"><label id="big-label">
+          <input type="checkbox" id="big"> <span data-i18n="lb.big">Only countries over 1 million people</span></label></div>
       </div>
       <div>
-        <div><b>Sectors</b></div>
+        <div><b data-i18n="lb.sectors">Sectors</b></div>
         <div id="sectors" style="display:flex; gap:4px 16px; flex-wrap:wrap; max-width:420px"></div>
       </div>
       <div>
-        <div><b>Show top</b></div>
+        <div><b data-i18n="lb.top">Show top</b></div>
         <select id="topn" style="width:90px"><option>10</option><option>20</option><option>50</option></select>
       </div>
     </div>
 
     <div id="chart"></div>
-    <p class="caption">Click a row to open that country's page.</p>
-    <table><thead><tr><th>#</th><th>Country</th><th class="num" id="unit-head"></th></tr></thead>
+    <p class="caption" data-i18n="lb.click"></p>
+    <table><thead><tr><th>#</th><th data-i18n="lb.country">Country</th><th class="num" id="unit-head"></th></tr></thead>
       <tbody id="rows"></tbody></table>
   </main>
 </div>
@@ -53,11 +54,14 @@
 renderSidebar("Leaderboard");
 
 (async function () {
-  const [rows, fc] = await Promise.all([getCSV("data/latest.csv"), getJSON("data/forecasts.json")]);
-  const data = rows.filter(r => fc[r.iso_code]);          // countries that have a page
+  const [rows, fc] = await Promise.all([getCSV("data/latest.csv"), getJSON("data/forecasts.json"),
+                                        loadCountryNames()]);
+  const data = rows.filter(r => fc[r.iso_code])            // countries that have a page
+    .map(r => ({ ...r, country: countryName(r.iso_code, r.country) }));   // in the chosen language
+  document.getElementById("big-label").title = t("lb.bigHelp");
   const year = Math.max(...data.map(r => r.year));
   document.getElementById("header").innerHTML =
-    pageHeader("podium", "Leaderboard", `Who emits the most fossil CO₂ (${year})?`);
+    pageHeader("podium", t("nav.leaderboard"), t("lb.subtitle", { year }));
 
   document.getElementById("sectors").innerHTML = Object.entries(SOURCES).map(([k, [label]]) =>
     `<label><input type="checkbox" name="sector" value="${k}" checked> ${label}</label>`).join("");
@@ -65,17 +69,17 @@ renderSidebar("Leaderboard");
   // Per person: switch "big countries only" on by default
   document.querySelectorAll("[name=measure]").forEach(r => r.addEventListener("change", () => {
     document.getElementById("big").checked = r.value === "pp"; draw(); }));
-  document.querySelectorAll("input, select").forEach(el => el.addEventListener("change", draw));
+  document.querySelectorAll("main input, main select").forEach(el => el.addEventListener("change", draw));
 
   function draw() {
     const perPerson = document.querySelector("[name=measure]:checked").value === "pp";
     const big = document.getElementById("big").checked;
     const cols = [...document.querySelectorAll("[name=sector]:checked")].map(c => c.value);
     const topN = Number(document.getElementById("topn").value);
-    const unit = perPerson ? "t CO₂ per person" : "Mt CO₂";
+    const unit = perPerson ? t("unit.pp") : t("unit.mt");
     document.getElementById("unit-head").textContent = unit;
     if (!cols.length) {
-      document.getElementById("chart").innerHTML = "<p class='notice warn'>Pick at least one sector.</p>";
+      document.getElementById("chart").innerHTML = `<p class='notice warn'>${t("lb.pick")}</p>`;
       document.getElementById("rows").innerHTML = "";
       return;
     }

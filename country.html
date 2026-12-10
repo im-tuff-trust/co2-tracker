@@ -16,22 +16,21 @@
   <meta name="theme-color" content="#d0502f">
   <link rel="stylesheet" href="web/style.css">
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="web/i18n.js"></script>
   <script src="web/common.js"></script>
 </head>
 <body>
 <div class="layout">
   <aside id="sidebar"></aside>
   <main id="page">
-    <a class="back" href="index.html">← World map</a>
+    <a class="back" href="index.html" data-i18n="back.map">← World map</a>
     <h1 id="name"></h1>
     <p class="subtitle" id="rank"></p>
     <div class="metrics" id="metrics"></div>
     <div id="forecast-chart" style="height:380px"></div>
 
-    <h2>What if?</h2>
-    <p>Each source starts from its own forecast (business as usual). Move a slider to make
-       that source shrink or grow <b>faster than its trend</b>, by that many percent every
-       year. The chart at the top follows along.</p>
+    <h2 data-i18n="whatif.title">What if?</h2>
+    <p data-i18n-html="whatif.intro"></p>
     <div id="presets" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px"></div>
     <div class="two-col">
       <div style="width:300px" id="sliders"></div>
@@ -40,9 +39,7 @@
         <div class="metrics" id="whatif-metrics"></div>
       </div>
     </div>
-    <p class="caption">Sources are forecast one by one, so their sum can differ a little from
-      the total forecast. The what-if line on the top chart scales the total forecast by the
-      same percentage. Forecast method: <code>final_project.py</code>.</p>
+    <p class="caption" data-i18n="country.caption"></p>
   </main>
 </div>
 
@@ -50,12 +47,15 @@
 renderSidebar(null);
 
 const PRESETS = {
-  "Business as usual": {},
-  "Coal phase-out": { coal_co2: -25 },
-  "Green cement": { cement_co2: -8 },
-  "Net-zero push": { coal_co2: -20, oil_co2: -8, gas_co2: -5, cement_co2: -6,
+  // key: text key for the button's name (see web/i18n.js)
+  "preset.bau": {},
+  "preset.coal": { coal_co2: -25 },
+  "preset.cement": { cement_co2: -8 },
+  "preset.netzero": { coal_co2: -20, oil_co2: -8, gas_co2: -5, cement_co2: -6,
                      flaring_co2: -15, other_industry_co2: -5 },
 };
+
+const MT = t("unit.mtShort");
 
 function metric(label, value, delta) {
   // delta: a % change; going down is good, so it shows green
@@ -66,28 +66,28 @@ function metric(label, value, delta) {
 }
 
 (async function () {
-  const fc = await getJSON("data/forecasts.json");
+  const [fc] = await Promise.all([getJSON("data/forecasts.json"), loadCountryNames()]);
+  const nameOf = code => countryName(code, fc[code]?.name);
   const iso = (new URLSearchParams(location.search).get("iso") || "").toUpperCase();
   const page = document.getElementById("page");
 
   // ---------- Monaco, San Marino, Vatican ----------
   if (NO_SEPARATE_DATA[iso]) {
-    const [name, host] = NO_SEPARATE_DATA[iso];
-    document.title = `${name} · Our Carbon Footprint`;
-    page.innerHTML = `<a class="back" href="index.html">← World map</a><h1>${name}</h1>
-      <p class="notice" style="margin-top:20px"><b>${name} has no separate CO₂ figures.</b>
-      Our World in Data counts its emissions as part of <b>${fc[host].name}</b>.</p>
-      <p><a class="btn" href="${countryUrl(host)}">See ${fc[host].name}'s forecast →</a></p>`;
+    const name = countryName(iso, NO_SEPARATE_DATA[iso][0]), host = NO_SEPARATE_DATA[iso][1];
+    document.title = `${name} · ${t("site.name")}`;
+    page.innerHTML = `<a class="back" href="index.html">${t("back.map")}</a><h1>${name}</h1>
+      <p class="notice" style="margin-top:20px">${t("country.noData", { name, host: nameOf(host) })}</p>
+      <p><a class="btn" href="${countryUrl(host)}">${t("country.seeHost", { host: nameOf(host) })}</a></p>`;
     return;
   }
   if (!fc[iso]) {
-    page.innerHTML = `<h1>Country not found</h1><p><a href="index.html">← Back to the world map</a></p>`;
+    page.innerHTML = `<h1>${t("country.notFound")}</h1><p><a href="index.html">${t("country.backFull")}</a></p>`;
     return;
   }
 
   const entry = fc[iso], total = entry.co2, sources = entry.sources;
-  document.title = `${entry.name} · Our Carbon Footprint`;
-  document.getElementById("name").textContent = entry.name;
+  document.title = `${nameOf(iso)} · ${t("site.name")}`;
+  document.getElementById("name").textContent = nameOf(iso);
 
   // Rank and share of the world
   const latestAll = Object.entries(fc).map(([k, e]) => [k, e.co2.values.at(-1)])
@@ -95,7 +95,7 @@ function metric(label, value, delta) {
   const rank = latestAll.findIndex(([k]) => k === iso) + 1;
   const share = total.values.at(-1) / latestAll.reduce((s, [, v]) => s + v, 0) * 100;
   document.getElementById("rank").textContent =
-    `#${rank} emitter in the world · ${share >= 0.1 ? fmt(share) + "%" : "<0.1%"} of global fossil CO₂`;
+    t("country.rank", { rank, share: share >= 0.1 ? fmt(share) + "%" : "<0.1%" });
 
   const lastYear = total.years.at(-1), lastVal = total.values.at(-1);
   const fYears = total.f_years, endYear = fYears.at(-1);
@@ -105,10 +105,10 @@ function metric(label, value, delta) {
   const srcKeys = Object.keys(SOURCES).filter(s => sources[s]);
   document.getElementById("sliders").innerHTML = srcKeys.map(s => `
     <div class="slider-row">
-      <div class="top"><label for="r_${s}">${SOURCES[s][0]} (% per year)</label>
+      <div class="top"><label for="r_${s}">${t("whatif.perYear", { source: SOURCES[s][0] })}</label>
         <span class="val" id="v_${s}">0</span></div>
       <input type="range" id="r_${s}" min="-30" max="10" step="1" value="0">
-    </div>`).join("") || "<p class='notice'>Not enough data by source for this country.</p>";
+    </div>`).join("") || `<p class='notice'>${t("whatif.notEnough")}</p>`;
   srcKeys.forEach(s => {
     rates[s] = 0;
     document.getElementById(`r_${s}`).addEventListener("input", e => {
@@ -116,7 +116,7 @@ function metric(label, value, delta) {
     });
   });
   document.getElementById("presets").innerHTML = Object.keys(PRESETS)
-    .map(p => `<button data-preset="${p}">${p}</button>`).join("");
+    .map(p => `<button data-preset="${p}">${t(p)}</button>`).join("");
   document.querySelectorAll("[data-preset]").forEach(btn => btn.onclick = () => {
     const preset = PRESETS[btn.dataset.preset];
     srcKeys.forEach(s => {
@@ -141,40 +141,40 @@ function metric(label, value, delta) {
     // Top metrics
     const end = active ? whatIf.at(-1) : total.forecast.at(-1);
     document.getElementById("metrics").innerHTML =
-      metric(`Emissions in ${lastYear}`, `${fmt(lastVal)} Mt`) +
-      metric(`${active ? "What-if" : "Forecast"} for ${endYear}`, `${fmt(end)} Mt`,
+      metric(t("metric.emissionsIn", { year: lastYear }), `${fmt(lastVal)} <small class="unit">${MT}</small>`) +
+      metric(t(active ? "metric.whatIfFor" : "metric.forecastFor", { year: endYear }), `${fmt(end)} <small class="unit">${MT}</small>`,
              (end - lastVal) / lastVal * 100) +
-      metric("Likely range (80%)", `${fmt(total.low.at(-1), 0)} – ${fmt(total.high.at(-1), 0)} Mt`);
+      metric(t("metric.range"), `${fmt(total.low.at(-1), 0)} – ${fmt(total.high.at(-1), 0)} <small class="unit">${MT}</small>`);
 
     // Top chart: history, forecast, 80% range, what-if
     const traces = [
       { x: [...fYears, ...[...fYears].reverse()], y: [...total.high, ...[...total.low].reverse()],
         fill: "toself", fillcolor: "rgba(208,80,47,0.15)", line: { width: 0 },
-        name: "80% range", hoverinfo: "skip" },
-      { x: total.years, y: total.values, name: "History", line: { color: "#333", width: 2 } },
-      { x: [lastYear, ...fYears], y: [lastVal, ...total.forecast], name: "Forecast",
+        name: t("chart.range"), hoverinfo: "skip" },
+      { x: total.years, y: total.values, name: t("chart.history"), line: { color: "#333", width: 2 } },
+      { x: [lastYear, ...fYears], y: [lastVal, ...total.forecast], name: t("chart.forecast"),
         mode: "lines", line: { color: "#d0502f", dash: "dash", width: 2 } },
     ];
-    if (active) traces.push({ x: [lastYear, ...fYears], y: [lastVal, ...whatIf], name: "What-if",
+    if (active) traces.push({ x: [lastYear, ...fYears], y: [lastVal, ...whatIf], name: t("chart.whatIf"),
                               mode: "lines", line: { color: "#2e9e5b", width: 3 } });
     Plotly.react("forecast-chart", traces,
-                 { ...PLOT_LAYOUT, yaxis: { title: { text: "Mt CO₂" } } }, PLOT_CONFIG);
+                 { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") } } }, PLOT_CONFIG);
     if (!hasSources) return;
 
     // What-if chart: one stacked band per source + business-as-usual line
     Plotly.react("whatif-chart", [
       ...srcKeys.map(s => ({ x: fYears, y: scenario[s], name: SOURCES[s][0], stackgroup: "one",
                              line: { width: 0.5, color: SOURCES[s][1] } })),
-      { x: fYears, y: baseline, name: "Business as usual",
+      { x: fYears, y: baseline, name: t("chart.bau"),
         line: { color: "black", dash: "dash", width: 2 } },
-    ], { ...PLOT_LAYOUT, yaxis: { title: { text: "Mt CO₂" } } }, PLOT_CONFIG);
+    ], { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") } } }, PLOT_CONFIG);
 
     const saved = baseline.at(-1) - scenTotal.at(-1);
     const avoided = baseline.reduce((s, v, i) => s + v - scenTotal[i], 0);
     document.getElementById("whatif-metrics").innerHTML =
-      metric(`${endYear} emissions`, `${fmt(scenTotal.at(-1))} Mt`,
+      metric(t("whatif.endEmissions", { year: endYear }), `${fmt(scenTotal.at(-1))} <small class="unit">${MT}</small>`,
              -saved / baseline.at(-1) * 100) +
-      metric(`Total avoided ${fYears[0]}–${endYear}`, `${fmt(avoided, 0)} Mt`);
+      metric(t("whatif.avoided", { from: fYears[0], to: endYear }), `${fmt(avoided, 0)} <small class="unit">${MT}</small>`);
   }
   update();
 })();

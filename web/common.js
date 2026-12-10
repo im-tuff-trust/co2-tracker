@@ -1,13 +1,13 @@
 // Our Carbon Footprint: code shared by every page.
-// Each page loads this file first, then its own script.
+// Each page loads web/i18n.js (translations), then this file, then its own script.
 
-const SOURCES = {                      // OWID column -> [label, colour]
-  coal_co2:           ["Coal",           "#4b4b4b"],
-  oil_co2:            ["Oil",            "#c0603a"],
-  gas_co2:            ["Gas",            "#3b82c4"],
-  cement_co2:         ["Cement",         "#a39e93"],
-  flaring_co2:        ["Flaring",        "#e0a526"],
-  other_industry_co2: ["Other industry", "#7a5ea8"],
+const SOURCES = {                      // OWID column -> [label in the chosen language, colour]
+  coal_co2:           [t("src.coal_co2"),           "#4b4b4b"],
+  oil_co2:            [t("src.oil_co2"),            "#c0603a"],
+  gas_co2:            [t("src.gas_co2"),            "#3b82c4"],
+  cement_co2:         [t("src.cement_co2"),         "#a39e93"],
+  flaring_co2:        [t("src.flaring_co2"),        "#e0a526"],
+  other_industry_co2: [t("src.other_industry_co2"), "#7a5ea8"],
 };
 
 // Countries with no CO2 figures of their own: iso -> [name, counted in]
@@ -44,8 +44,10 @@ async function getCSV(url) {
 }
 
 // ---------- Small helpers ----------
+// Numbers in the reader's style: 12,417.5 (English) / 12.417,5 (Spanish)
 const fmt = (n, digits = 1) =>
-  n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  n.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits,
+                             useGrouping: "always" });
 
 // Turn user text into safe HTML text (so "<script>" shows as text, never runs)
 const esc = s => String(s).replace(/[&<>"']/g, c =>
@@ -89,20 +91,26 @@ function applyScenario(sources, rates) {
 const sumArrays = arrays => arrays[0].map((_, i) => arrays.reduce((s, a) => s + a[i], 0));
 
 // ---------- Page frame: sidebar + header ----------
-const PAGES = [
-  ["index.html",       "globe",     "Home"],
-  ["leaderboard.html", "podium",    "Leaderboard"],
-  ["articles.html",    "newspaper", "Articles"],
-  ["community.html",   "chat",      "Community"],
+const PAGES = [                    // [file, icon, id, text key]
+  ["index.html",       "globe",     "Home",        "nav.home"],
+  ["leaderboard.html", "podium",    "Leaderboard", "nav.leaderboard"],
+  ["articles.html",    "newspaper", "Articles",    "nav.articles"],
+  ["community.html",   "chat",      "Community",   "nav.community"],
 ];
 
 function renderSidebar(active) {
   document.getElementById("sidebar").innerHTML = `
-    <a class="logo" href="index.html"><img src="assets/logo_wordmark.svg" alt="Our Carbon Footprint"></a>
-    <nav>${PAGES.map(([href, icon, label]) => `
-      <a href="${href}" class="${label === active ? "active" : ""}">
-        <img src="assets/${icon}.svg" alt=""> ${label}</a>`).join("")}
-    </nav>`;
+    <a class="logo" href="index.html"><img src="assets/logo_wordmark.svg" alt="${t("site.name")}"></a>
+    <nav>${PAGES.map(([href, icon, id, key]) => `
+      <a href="${href}" class="${id === active ? "active" : ""}">
+        <img src="assets/${icon}.svg" alt=""> ${t(key)}</a>`).join("")}
+    </nav>
+    <label class="lang"><span>${t("lang.label")}</span>
+      <select id="lang-select">${Object.entries(LANGS).map(([code, name]) =>
+        `<option value="${code}" ${code === LANG ? "selected" : ""}>${name}</option>`).join("")}
+      </select></label>`;
+  document.getElementById("lang-select").addEventListener("change", e => setLang(e.target.value));
+  applyI18n();                       // fill in the page's own data-i18n text too
 }
 
 function pageHeader(icon, title, subtitle = "") {
@@ -112,6 +120,7 @@ function pageHeader(icon, title, subtitle = "") {
 
 // Plotly settings shared by every chart
 const PLOT_LAYOUT = {
+  separators: LANG === "es" ? ",." : ".,",       // decimal mark, then thousands mark
   paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
   font: { family: "system-ui, sans-serif", color: "#1f2328" },
   margin: { l: 60, r: 10, t: 10, b: 40 }, hovermode: "x unified",

@@ -10,6 +10,8 @@
 // Connecting it adds these settings to the project automatically:
 //   KV_REST_API_URL and KV_REST_API_TOKEN  (or UPSTASH_REDIS_REST_URL / _TOKEN)
 // Without them the forum answers 503 "not_configured" and the page says so.
+// Errors carry a short "code" (e.g. "cooldown") so the page can show them in
+// the reader's language.
 //
 // Moderation: set FORUM_ADMIN_PASSWORD in the Vercel project's Environment
 // Variables. Whoever knows it can delete posts and replies. It lives only in
@@ -46,17 +48,17 @@ function passwordOk(given) {
 }
 
 async function moderate(b, visitor, res) {
-  if (!ADMIN_PASSWORD) return res.status(403).json({ error: "Moderation isn't set up (no FORUM_ADMIN_PASSWORD)." });
+  if (!ADMIN_PASSWORD) return res.status(403).json({ code: "mod_off", error: "Moderation isn't set up (no FORUM_ADMIN_PASSWORD)." });
   // Wrong guesses: one try per 5 s per visitor, so nobody can guess quickly
   if (!(await redis("SET", `badpw:${visitor}`, "1", "EX", "5", "NX")))
-    return res.status(429).json({ error: "Too many tries. Wait a few seconds." });
-  if (!passwordOk(b.password)) return res.status(401).json({ error: "Wrong moderator password." });
+    return res.status(429).json({ code: "mod_wait", error: "Too many tries. Wait a few seconds." });
+  if (!passwordOk(b.password)) return res.status(401).json({ code: "mod_wrong", error: "Wrong moderator password." });
   await redis("DEL", `badpw:${visitor}`);                     // right password: no wait
   if (b.check_only) return res.status(200).json({ ok: true });  // just checking the password
 
   const id = Number(b.post_id);
   const raw = await redis("GET", `post:${id}`);
-  if (!raw) return res.status(404).json({ error: "That post no longer exists." });
+  if (!raw) return res.status(404).json({ code: "not_found", error: "That post no longer exists." });
   if (b.reply_index === undefined || b.reply_index === null) {
     await redis("DEL", `post:${id}`);                         // the whole post
     await redis("LREM", "posts", "0", String(id));
@@ -89,26 +91,26 @@ module.exports = async function handler(req, res) {
     // ---------- Check the input first ----------
     const author = clean(b.author, LIMITS.author) || "Anonymous";
     const body = clean(b.body, LIMITS.body);
-    if (!body) return res.status(400).json({ error: "Write a message first." });
+    if (!body) return res.status(400).json({ code: "no_body", error: "Write a message first." });
 
     let post = null;
     if (b.action === "post") {
       const title = clean(b.title, LIMITS.title);
-      if (!title) return res.status(400).json({ error: "A post needs a title." });
+      if (!title) return res.status(400).json({ code: "no_title", error: "A post needs a title." });
       post = { title };
     } else if (b.action === "reply") {
       const raw = await redis("GET", `post:${Number(b.post_id)}`);
-      if (!raw) return res.status(404).json({ error: "That post no longer exists." });
+      if (!raw) return res.status(404).json({ code: "not_found", error: "That post no longer exists." });
       post = JSON.parse(raw);
     } else {
-      return res.status(400).json({ error: "Unknown action." });
+      return res.status(400).json({ code: "bad_action", error: "Unknown action." });
     }
 
     // ---------- Slow down spam: one message per visitor every 30 s ----------
     // "SET key value EX 30 NX" only succeeds if the key doesn't exist yet,
     // and the key deletes itself after 30 seconds.
     const allowed = await redis("SET", `cooldown:${visitor}`, "1", "EX", String(COOLDOWN_SECONDS), "NX");
-    if (!allowed) return res.status(429).json({ error: `Please wait ${COOLDOWN_SECONDS} s between posts.` });
+    if (!allowed) return res.status(429).json({ code: "cooldown", error: `Please wait ${COOLDOWN_SECONDS} s between posts.` });
 
     const now = new Date().toISOString();
     if (b.action === "post") {
@@ -123,6 +125,6 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({ ok: true, post });
   } catch (err) {
     console.error(err);
-    return res.status(500).json({ error: "Something went wrong. Please try again." });
+    return res.status(500).json({ code: "generic", error: "Something went wrong. Please try again." });
   }
 };

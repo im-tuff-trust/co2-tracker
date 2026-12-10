@@ -36,6 +36,9 @@ h3 { margin: 0 0 0.3rem; }
 #sidebar nav a img { width: 34px; height: 34px; }
 #sidebar nav a:hover { background: #e7e2d8; }
 #sidebar nav a.active { background: #e2dccf; font-weight: 600; }
+#sidebar .lang { display: block; margin-top: 28px; padding: 0 10px; color: var(--muted); }
+#sidebar .lang span { display: block; font-size: 0.85rem; margin-bottom: 4px; }
+#sidebar .lang select { width: auto; padding: 6px 10px; background: var(--card); }
 main { flex: 1; min-width: 0; padding: 40px 48px 60px; max-width: 1280px; }
 
 @media (max-width: 860px) {           /* phones: sidebar becomes a top bar */
@@ -44,6 +47,8 @@ main { flex: 1; min-width: 0; padding: 40px 48px 60px; max-width: 1280px; }
   #sidebar .logo img { width: 150px; margin-bottom: 8px; }
   #sidebar nav { display: flex; flex-wrap: wrap; gap: 4px; }
   #sidebar nav a img { width: 26px; height: 26px; }
+  #sidebar .lang { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
+  #sidebar .lang span { margin: 0; }
   main { padding: 20px 16px 40px; }
   .two-col { flex-direction: column; align-items: stretch; }
   .two-col > div { width: 100% !important; }
@@ -69,6 +74,7 @@ main { flex: 1; min-width: 0; padding: 40px 48px 60px; max-width: 1280px; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 10px 0 20px; }
 .metric .label { color: var(--muted); font-size: 0.9rem; }
 .metric .value { font-size: 1.9rem; font-weight: 500; }
+.metric .value .unit { font-size: 0.55em; color: var(--muted); margin-left: 2px; white-space: nowrap; }
 .metric .delta { display: inline-block; font-size: 0.85rem; padding: 1px 8px; border-radius: 99px; margin-top: 4px; }
 .delta.up { background: #fde8e4; color: #b3261e; }
 .delta.down { background: #e3f4e9; color: #1d7a43; }

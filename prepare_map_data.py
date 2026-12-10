@@ -7,6 +7,8 @@ Writes:
   data/small_countries.json  a point for every country too small to appear in
                              those outlines (Andorra, Singapore, Malta, ...),
                              so the app can draw it as a clickable dot
+  data/iso2.json             3-letter -> 2-letter country codes (CHN -> CN), which
+                             the browser needs to translate country names
 
 Country shapes: Natural Earth (public domain), https://www.naturalearthdata.com
 """
@@ -25,6 +27,9 @@ EXTRA_POINTS = {
     "MYT": (-12.83, 45.15),    # Mayotte
     "REU": (-21.11, 55.53),    # Réunion
 }
+
+# Two-letter codes for places Natural Earth folds into another country
+EXTRA_ISO2 = {"BES": "BQ", "GUF": "GF", "GLP": "GP", "MTQ": "MQ", "MYT": "YT", "REU": "RE"}
 
 # Countries OWID has no CO2 figures for: their emissions are counted in a
 # neighbour's. They still get a (grey) dot so they aren't just missing.
@@ -85,7 +90,21 @@ def main():
     with open("data/small_countries.json", "w") as f:
         json.dump(small, f, indent=0)
 
-    print(f"Saved {len(features)} outlines and {len(small)} small-country points")
+    # 3) Two-letter codes, for translating country names in the browser
+    iso2 = {}
+    for ft in detailed["features"]:
+        p = ft["properties"]
+        # Only real 2-letter codes (Natural Earth has e.g. "CN-TW" for Taiwan in ISO_A2)
+        two = next((p[k] for k in ("ISO_A2", "ISO_A2_EH")
+                    if p.get(k) and len(p[k]) == 2 and p[k].isalpha()), None)
+        if two and iso_code(p):
+            iso2[iso_code(p)] = two
+    iso2.update(EXTRA_ISO2)
+    with open("data/iso2.json", "w") as f:
+        json.dump(dict(sorted(iso2.items())), f)
+
+    print(f"Saved {len(features)} outlines, {len(small)} small-country points, "
+          f"{len(iso2)} two-letter codes")
 
 
 if __name__ == "__main__":
