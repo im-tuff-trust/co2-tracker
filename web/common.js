@@ -242,6 +242,7 @@ const PAGES = [                    // [file, icon, id, text key]
   ["accuracy.html",    "target",    "Accuracy",    "nav.accuracy"],
   ["articles.html",    "newspaper", "Articles",    "nav.articles"],
   ["community.html",   "chat",      "Community",   "nav.community"],
+  ["sources.html",     "book",      "Sources",     "nav.sources"],
 ];
 const MOON = `<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"
   fill="#f2c94c" stroke="#b8902a" stroke-width="1.2" stroke-linejoin="round"/></svg>`;

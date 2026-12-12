@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sources · Our Carbon Footprint</title>
+  <link rel="icon" href="assets/globe.png">
+  <meta name="description" content="Every dataset, map and study this site uses, with links and licences, plus downloads of our own data.">
+  <meta property="og:site_name" content="Our Carbon Footprint">
+  <meta property="og:title" content="Sources · Our Carbon Footprint">
+  <meta property="og:description" content="Every dataset, map and study this site uses, with links and licences, plus downloads of our own data.">
+  <meta property="og:image" content="https://ourcarbonfootprint.vercel.app/assets/og-image.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#d0502f">
+  <link rel="stylesheet" href="web/style.css">
+  <script src="web/i18n.js"></script>
+  <script src="web/common.js"></script>
+  <style>
+    .cites { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 12px; }
+    .cites li { margin: 0; }
+    .cites .who { color: var(--muted); }
+    .cites .use { margin: 6px 0 4px; }
+    .cites .meta { font-size: 0.88rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    .cites .meta a { word-break: break-all; }
+    .cite-box { font-family: ui-monospace, monospace; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside id="sidebar"></aside>
+  <main>
+    <div id="header"></div>
+    <div id="sections"></div>
+  </main>
+</div>
+
+<script>
+renderSidebar("Sources");
+document.getElementById("header").innerHTML = pageHeader("book", t("nav.sources"), t("cite.subtitle"));
+
+const REPO = "https://github.com/im-tuff-trust/co2-tracker";
+
+// Each source: title, who made it, what this site uses it for (a text key),
+// licence, and links: [label key, url].
+const SECTIONS = [
+  ["cite.h.data", [
+    { title: "CO₂ and Greenhouse Gas Emissions dataset", who: "Our World in Data (Ritchie, Rosado, Roser)",
+      use: "cite.use.owid", licence: "CC BY 4.0",
+      links: [["cite.l.site", "https://github.com/owid/co2-data"],
+              ["cite.l.file", "https://raw.githubusercontent.com/owid/co2-data/master/owid-co2-data.csv"]] },
+    { title: "Global Carbon Budget", who: "Global Carbon Project (Friedlingstein et al.)",
+      use: "cite.use.gcp", licence: "CC BY 4.0",
+      links: [["cite.l.site", "https://globalcarbonbudget.org/"]] },
+    { title: "Population", who: "Our World in Data, from the UN World Population Prospects, HYDE and Gapminder",
+      use: "cite.use.pop", licence: "CC BY 4.0",
+      links: [["cite.l.site", "https://ourworldindata.org/population-sources"]] },
+  ]],
+  ["cite.h.maps", [
+    { title: "Admin 0 – Countries, 1:50m", who: "Natural Earth",
+      use: "cite.use.ne", licence: "Public domain",
+      links: [["cite.l.site", "https://www.naturalearthdata.com"]] },
+    { title: "CShapes 2.0: Mapping the International System, 1886–2019",
+      who: "Schvitz, Girardin, Rüegger, Weidmann, Cederman & Gleditsch (2022), Journal of Conflict Resolution 66(1)",
+      use: "cite.use.cshapes", licence: "CC BY-NC-SA 4.0",
+      links: [["cite.l.site", "https://icr.ethz.ch/data/cshapes/"],
+              ["cite.l.paper", "https://doi.org/10.1177/00220027211013563"]] },
+    { title: "historical-basemaps", who: "André Ourednik",
+      use: "cite.use.basemaps", licence: "GPL-3.0",
+      links: [["cite.l.site", "https://github.com/aourednik/historical-basemaps"]] },
+    { title: "Wartime front lines (wars.py)", who: "Drawn by hand for this site from general history atlases",
+      use: "cite.use.wars", licence: "—",
+      links: [["cite.l.code", REPO + "/blob/main/wars.py"]] },
+    { title: "Blue Marble", who: "NASA Visible Earth",
+      use: "cite.use.nasa", licence: "Public domain",
+      links: [["cite.l.site", "https://visibleearth.nasa.gov/collection/1484/blue-marble"]] },
+  ]],
+  ["cite.h.footprint", [
+    { title: "Greenhouse gas reporting: conversion factors 2023",
+      who: "UK Department for Energy Security and Net Zero",
+      use: "cite.use.uk", licence: "Open Government Licence v3.0",
+      links: [["cite.l.site", "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2023"]] },
+    { title: "Dietary greenhouse gas emissions of meat-eaters, fish-eaters, vegetarians and vegans in the UK",
+      who: "Scarborough et al. (2014), Climatic Change 125",
+      use: "cite.use.diet", licence: "CC BY",
+      links: [["cite.l.paper", "https://doi.org/10.1007/s10584-014-1169-1"]] },
+    { title: "Global Electricity Review", who: "Ember, with IEA figures",
+      use: "cite.use.power", licence: "CC BY 4.0",
+      links: [["cite.l.site", "https://ember-energy.org/"], ["IEA", "https://www.iea.org/"]] },
+    { title: "1.5-Degree Lifestyles", who: "Hot or Cool Institute (2021)",
+      use: "cite.use.target", licence: "—",
+      links: [["cite.l.site", "https://hotorcool.org/publications/1-5-degree-lifestyles-towards-a-fair-consumption-space-for-all/"]] },
+  ]],
+  ["cite.h.software", [
+    { title: "Plotly.js", who: "Plotly", use: "cite.use.plotly", licence: "MIT",
+      links: [["cite.l.site", "https://plotly.com/javascript/"]] },
+    { title: "globe.gl", who: "Vasco Asturiano", use: "cite.use.globe", licence: "MIT",
+      links: [["cite.l.site", "https://globe.gl"]] },
+    { title: "marked", who: "marked.js", use: "cite.use.marked", licence: "MIT",
+      links: [["cite.l.site", "https://marked.js.org"]] },
+    { title: "pandas, NumPy, statsmodels, Shapely", who: "Open-source Python projects",
+      use: "cite.use.python", licence: "BSD",
+      links: [["pandas", "https://pandas.pydata.org"], ["NumPy", "https://numpy.org"],
+              ["statsmodels", "https://www.statsmodels.org"], ["Shapely", "https://shapely.readthedocs.io"]] },
+  ]],
+];
+
+// Our own files, made from the sources above
+const DOWNLOADS = [
+  ["data/latest.csv", "cite.d.latest"],
+  ["data/summary.json", "cite.d.summary"],
+  ["data/country/CHN.json", "cite.d.country"],
+  ["data/accuracy.json", "cite.d.accuracy"],
+  ["data/countries.geojson", "cite.d.outlines"],
+  ["data/history/1919-1945.json", "cite.d.history"],
+];
+
+const linkText = k => k.startsWith("cite.") ? t(k) : k;
+const link = (text, url) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+
+document.getElementById("sections").innerHTML = SECTIONS.map(([head, items]) => `
+  <h2>${t(head)}</h2>
+  <ul class="cites">${items.map(s => `
+    <li class="card">
+      <b>${esc(s.title)}</b> <span class="who">· ${esc(s.who)}</span>
+      <p class="use">${t(s.use)}</p>
+      <div class="meta">
+        <span>${t("cite.licence")}: ${esc(s.licence)}</span>
+        ${s.links.map(([k, url]) => link(linkText(k), url)).join("")}
+      </div>
+    </li>`).join("")}
+  </ul>`).join("") + `
+  <h2>${t("cite.h.ours")}</h2>
+  <p>${t("cite.oursText")}</p>
+  <ul class="cites">${DOWNLOADS.map(([file, k]) => `
+    <li class="card"><a href="${file}" download>${file}</a><p class="use">${t(k)}</p></li>`).join("")}
+  </ul>
+  <p>${t("cite.codeText")} ${link("GitHub", REPO)}</p>
+  <h2>${t("cite.h.citeUs")}</h2>
+  <p class="notice cite-box">Our Carbon Footprint (${new Date().getFullYear()}). ${t("cite.citeTitle")}.
+    https://ourcarbonfootprint.vercel.app ${t("cite.citeData")}</p>`;
+</script>
+</body>
+</html>
