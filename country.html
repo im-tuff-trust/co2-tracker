@@ -193,8 +193,9 @@ function metric(label, value, delta) {
     // Open on 1960 onwards so the forecast is easy to see; zoom out (double-click) for the rest
     const from = Math.max(total.years[0], CHART_FROM);
     Plotly.react("forecast-chart", traces,
-                 { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") } },
-                   xaxis: { range: [from, endYear] } }, PLOT_CONFIG);
+                 { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") }, ...VALUE_Y },
+                   xaxis: { range: [from, endYear], ...YEAR_X } }, PLOT_CONFIG);
+    keepWholeYears("forecast-chart");
     if (!hasSources) return;
 
     // What-if chart: one stacked band per source + business-as-usual line
@@ -203,7 +204,8 @@ function metric(label, value, delta) {
                              line: { width: 0.5, color: SOURCES[s][1] } })),
       { x: fYears, y: baseline, name: t("chart.bau"),
         line: { color: cssVar("--text"), dash: "dash", width: 2 } },
-    ], { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") } } }, PLOT_CONFIG);
+    ], { ...PLOT_LAYOUT, yaxis: { title: { text: t("unit.mt") }, ...VALUE_Y }, xaxis: { ...YEAR_X } }, PLOT_CONFIG);
+    keepWholeYears("whatif-chart");
 
     const saved = baseline.at(-1) - scenTotal.at(-1);
     const avoided = baseline.reduce((s, v, i) => s + v - scenTotal[i], 0);

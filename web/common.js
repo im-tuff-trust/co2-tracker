@@ -286,3 +286,21 @@ const PLOT_LAYOUT = {
   legend: { orientation: "h", y: 1.1 },
 };
 const PLOT_CONFIG = { displaylogo: false, responsive: true };
+
+// Charts with years along the bottom: whole years only, never "2017.5"
+const YEAR_X = { tickformat: "d", hoverformat: "d" };
+// Values in the hover box: rounded ("248.3", not "248.344" or "10.6748k")
+const VALUE_Y = { hoverformat: ",.1f" };
+// Zoomed in to a few years, Plotly would put ticks at half years: use one tick a year then
+function keepWholeYears(id) {
+  const el = document.getElementById(id);
+  if (el.dataset.wholeYears) return;
+  el.dataset.wholeYears = "1";
+  el.on("plotly_relayout", () => {
+    const r = el.layout.xaxis?.range;
+    if (!r) return;
+    const close = r[1] - r[0] < 10, yearly = el.layout.xaxis.tickmode === "linear";
+    if (close && !yearly) Plotly.relayout(el, { "xaxis.tickmode": "linear", "xaxis.tick0": 0, "xaxis.dtick": 1 });
+    if (!close && yearly) Plotly.relayout(el, { "xaxis.tickmode": "auto", "xaxis.dtick": null });
+  });
+}

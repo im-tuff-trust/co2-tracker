@@ -245,8 +245,9 @@ const START = 1950;                       // the one chosen when the page opens
     const yRange = yRangeFor(xRange);
     Plotly.react("chart", traces, {
       ...PLOT_LAYOUT, margin: { ...PLOT_LAYOUT.margin, t: 40 },
-      yaxis: { title: { text: yTitle }, fixedrange: true, ...(yRange ? { range: yRange } : { rangemode: "tozero" }) },
-      xaxis: { range: xRange },
+      yaxis: { title: { text: yTitle }, fixedrange: true, hoverformat: perPerson ? ",.2f" : ",.1f", ...(yRange ? { range: yRange } : { rangemode: "tozero" }) },
+      xaxis: { range: xRange, ...YEAR_X,
+               ...(xRange[1] - xRange[0] < 10 ? { tickmode: "linear", tick0: 0, dtick: 1 } : {}) },
       legend: { orientation: "h", y: 1.12, x: 0 },
       // The forecast years: shaded, with a label
       shapes: [{ type: "rect", x0: lastYear, x1: endYear + 0.5, yref: "paper", y0: 0, y1: 1,
@@ -269,6 +270,7 @@ const START = 1950;                       // the one chosen when the page opens
     }).join("");
   }
   await draw();
+  keepWholeYears("chart");
   // Drag across the chart to zoom in; double-click goes back to the chosen buttons' years
   let lastButton = [START, endYear + 0.5];
   zoomEl.addEventListener("click", e => { const b = e.target.closest("[data-from]"); if (b) lastButton = [Number(b.dataset.from), endYear + 0.5]; });
