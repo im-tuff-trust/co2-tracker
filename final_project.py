@@ -237,6 +237,12 @@ from statsmodels.tsa.exponential_smoothing.ets import ETSModel
 DAMPED_START = 2000
 HORIZON = 10
 USE_BASELINE = True    # set to False if damped-alone wins
+# Lean on "no change" (last year's value) at first, then hand over to the model.
+# Backtests showed "no change" is hard to beat 1-3 years ahead. Tuned on forecasts
+# made from 2008-2010, checked on 2011-2015: median error 10.6% -> 9.7% on average,
+# better at 9 of 10 distances (5 years ahead got a little worse: 8.9% -> 9.6%).
+NO_CHANGE_START = 0.8  # weight on last year's value, 1 year ahead
+NO_CHANGE_FADE = 18    # years for that weight to fade to 0 (by year 10 it's 0.4)
 
 def forecast(s):
     s = s[s > 0]
@@ -260,6 +266,13 @@ def forecast(s):
         low, high = low * fc / damped, high * fc / damped
     else:
         fc = damped
+
+    # Blend with "no change"; move the range with it
+    h = np.arange(1, HORIZON + 1)
+    w = np.clip(NO_CHANGE_START * (1 - (h - 1) / NO_CHANGE_FADE), 0, 1)
+    blended = w * s.iloc[-1] + (1 - w) * fc
+    low, high = low * blended / fc, high * blended / fc
+    fc = blended
 
     return {
         'years':    s.index.astype(int).tolist(),
