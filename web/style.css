@@ -183,6 +183,8 @@ details summary { cursor: pointer; color: var(--muted); margin-top: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--field-border);
         border-radius: 99px; padding: 4px 6px 4px 12px; background: var(--card); }
 .chip .dot { width: 10px; height: 10px; border-radius: 50%; }
+.chip a { color: var(--text); text-decoration: none; }
+.chip a:hover { text-decoration: underline; }
 .chip button { border: none; padding: 0 6px; background: none; font-size: 1.1rem; line-height: 1; }
 .picker input { width: 220px; }
 
@@ -195,3 +197,8 @@ details summary { cursor: pointer; color: var(--muted); margin-top: 8px; }
 .result-big { font-size: 2.6rem; font-weight: 600; line-height: 1.1; }
 .share-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
 .share-row .caption { margin: 0; }
+
+/* Home: the story of the year on the slider */
+.why { margin: 12px 0 6px; }
+.why p { margin: 6px 0 0; }
+.why .why-numbers { font-size: 0.9rem; color: var(--muted); }
