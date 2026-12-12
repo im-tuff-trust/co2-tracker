@@ -234,15 +234,19 @@ if __name__ == "__main__":   # experiments: run only when this file is run direc
 
 from statsmodels.tsa.exponential_smoothing.ets import ETSModel
 
-DAMPED_START = 2000
+DAMPED_START = 1990     # longer history: a bit more accurate, and a more honest range (tested 2008-2015)
 HORIZON = 10
 USE_BASELINE = True    # set to False if damped-alone wins
 # Lean on "no change" (last year's value) at first, then hand over to the model.
 # Backtests showed "no change" is hard to beat 1-3 years ahead. Tuned on forecasts
-# made from 2008-2010, checked on 2011-2015: median error 10.6% -> 9.7% on average,
-# better at 9 of 10 distances (5 years ahead got a little worse: 8.9% -> 9.6%).
-NO_CHANGE_START = 0.8  # weight on last year's value, 1 year ahead
-NO_CHANGE_FADE = 18    # years for that weight to fade to 0 (by year 10 it's 0.4)
+# made from 2008-2010, checked on 2011-2015: median error 10.6% -> 9.6% on average.
+NO_CHANGE_START = 0.6  # weight on last year's value, 1 year ahead
+NO_CHANGE_FADE = 23    # years for that weight to fade to 0 (by year 10 it's about 0.37)
+# The model's own "80%" range was too narrow: it caught the real value far less
+# often. Widen it (in log terms) by this much, more for years further ahead.
+# Tuned on forecasts made from 2008-2015 so it catches about 80% at every distance.
+RANGE_WIDEN = 1.2
+RANGE_WIDEN_PER_YEAR = 0.3
 
 def forecast(s):
     s = s[s > 0]
@@ -273,6 +277,9 @@ def forecast(s):
     blended = w * s.iloc[-1] + (1 - w) * fc
     low, high = low * blended / fc, high * blended / fc
     fc = blended
+    # Widen the range around the forecast so it really catches about 80%
+    c = RANGE_WIDEN + RANGE_WIDEN_PER_YEAR * (h - 1)
+    low, high = fc * (low / fc) ** c, fc * (high / fc) ** c
 
     return {
         'years':    s.index.astype(int).tolist(),

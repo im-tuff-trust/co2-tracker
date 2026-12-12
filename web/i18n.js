@@ -431,6 +431,11 @@ const STRINGS = {
     zh: "<b>结论：</b>从大约 {h} 年后开始，我们的预测胜出。对于明年，“不变”很难被超越，因为排放量一年内很少有大幅变化。",
     es: "<b>Lo que muestra:</b> nuestro pronóstico gana a partir de unos {h} años. Para el año que viene, «sin cambios» es difícil de superar, porque las emisiones rara vez cambian mucho en un año.",
   },
+  "acc.rangeOk": {
+    en: "If it is, about 80% of real values land inside it. In the test, {pct} did 5 years ahead. The model's own range was far too narrow (it caught only about 37%), because real emissions jump around more than the model expects: recessions, COVID-19, new policies. So we widen it, more for years further ahead, and tuned how much on 2008–2015.",
+    zh: "如果可靠，大约 80% 的实际值会落在范围内。测试中，5 年后有 {pct} 落在其中。模型自带的范围原本太窄（只包含约 37%），因为实际排放的波动（经济衰退、新冠疫情、新政策）比模型预期的更大。所以我们把范围放宽，越远的年份放得越宽，放宽的程度是用 2008–2015 年的数据调出来的。",
+    es: "Si lo es, cerca del 80 % de los valores reales caen dentro. En la prueba, a 5 años lo hizo el {pct}. El rango propio del modelo era demasiado estrecho (solo acertaba cerca del 37 %), porque las emisiones reales varían más de lo que espera el modelo: recesiones, COVID-19, nuevas políticas. Por eso lo ampliamos, más cuanto más lejos está el año, y ajustamos cuánto con los datos de 2008–2015.",
+  },
   "acc.rangeTitle":{ en: "Is the “80%” range honest?", zh: "“80%”范围可靠吗？", es: "¿Es honesto el rango «80 %»?" },
   "acc.rangeText": {
     en: "If it were, about 80% of real values would land inside it. In the test, only {pct} did 5 years ahead. The range is too narrow: real emissions jump around more (recessions, COVID-19, new policies) than the model expects. Treat it as the least the future could vary, not a guarantee.",

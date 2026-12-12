@@ -94,7 +94,8 @@ renderSidebar("Accuracy");
   document.getElementById("lesson").hidden = winsFrom == null;
 
   // ---------- Does the 80% range catch 80% of real values? ----------
-  document.getElementById("range-text").textContent = t("acc.rangeText", { pct: pct(at(5, "inside")) });
+  document.getElementById("range-text").textContent =
+    t(at(5, "inside") >= 70 ? "acc.rangeOk" : "acc.rangeText", { pct: pct(at(5, "inside")) });
   Plotly.newPlot("range-chart", [{
     type: "bar", x: H, y: H.map(h => at(h, "inside")), marker: { color: cssVar("--accent") },
     hovertemplate: "%{y:.0f}%<extra></extra>", showlegend: false,

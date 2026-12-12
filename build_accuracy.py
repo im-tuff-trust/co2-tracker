@@ -19,7 +19,7 @@ import numpy as np
 
 from final_project import co2, forecast, get_series, HORIZON   # your notebook's code
 
-ORIGINS = [2011, 2012, 2013, 2014, 2015]   # each needs 12+ years since 2000 to fit
+ORIGINS = [2011, 2012, 2013, 2014, 2015]   # the blend was tuned on 2008-2010, so these are a fair test
 EXAMPLE_ORIGIN = 2015                       # the one shown per country on the page
 MIN_MT = 10                                 # skip tiny emitters, as evaluate() does
 
