@@ -25,6 +25,13 @@
   <main>
     <div id="header"></div>
 
+    <!-- Back in time: one year's ranking at a time -->
+    <div class="timeline">
+      <button id="play"></button>
+      <input type="range" id="year" aria-labelledby="year-label">
+      <span class="year" id="year-label"></span>
+    </div>
+
     <div class="card" style="display:flex; gap:32px; flex-wrap:wrap; margin-bottom:20px">
       <div>
         <div><b data-i18n="lb.measure">Measure</b></div>
@@ -56,10 +63,50 @@ renderSidebar("Leaderboard");
 (async function () {
   const [rows, fc] = await Promise.all([getCSV("data/latest.csv"), getJSON("data/summary.json"),
                                         loadCountryNames()]);
-  const data = rows.filter(r => fc[r.iso_code])            // countries that have a page
-    .map(r => ({ ...r, country: countryName(r.iso_code, r.country) }));   // in the chosen language
+  const names = Object.fromEntries(rows.map(r => [r.iso_code, countryName(r.iso_code, r.country)]));
+  const latest = rows.filter(r => fc[r.iso_code])          // countries that have a page
+    .map(r => ({ ...r, country: names[r.iso_code] }));     // in the chosen language
   document.getElementById("big-label").title = t("lb.bigHelp");
-  const year = Math.max(...data.map(r => r.year));
+  const year = Math.max(...latest.map(r => r.year));
+  const firstYear = Math.min(...Object.values(fc).map(e => e.years[0]));
+
+  // ---------- The year shown: latest by default, or any year back to 1750 ----------
+  let data = latest, shownYear = year;
+  const byYear = {};                                       // year -> rows, loaded once each
+  const loadYear = y => byYear[y] ??= getCSV(`data/years/${y}.csv`).then(rs => rs
+    .filter(r => fc[r.iso_code])
+    .map(r => ({ ...r, year: y, country: names[r.iso_code] ?? countryName(r.iso_code, fc[r.iso_code].name) })));
+  const slider = document.getElementById("year"), playBtn = document.getElementById("play");
+  Object.assign(slider, { min: firstYear, max: year, step: 1, value: year });
+  async function showYear(y) {
+    shownYear = y;
+    document.getElementById("year-label").textContent = y;
+    document.getElementById("header").innerHTML =
+      pageHeader("podium", t("nav.leaderboard"), t("lb.subtitle", { year: y }));
+    const rs = y === year ? latest : await loadYear(y);
+    if (shownYear !== y) return;                            // the slider moved on meanwhile
+    data = rs;
+    draw();
+  }
+  slider.addEventListener("input", () => { stop(); showYear(Number(slider.value)); });
+  const PLAY = `<svg viewBox="0 0 20 20" width="14" height="14"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg>`;
+  const PAUSE = `<svg viewBox="0 0 20 20" width="14" height="14"><path d="M4 3h4v14H4zM12 3h4v14h-4z" fill="currentColor"/></svg>`;
+  let timer = null;
+  function stop() { clearTimeout(timer); timer = null; playBtn.innerHTML = PLAY; playBtn.title = t("home.play"); }
+  playBtn.onclick = async () => {
+    if (timer) return stop();
+    let y = shownYear >= year ? 1850 : shownYear;          // before 1850 only a few countries emit
+    playBtn.innerHTML = PAUSE; playBtn.title = t("home.pause");
+    const next = async () => {
+      slider.value = y; await showYear(y);
+      if (y >= year || !timer) return stop();
+      y++; loadYear(Math.min(y + 1, year));                 // fetch the year after next already
+      timer = setTimeout(next, 120);
+    };
+    timer = setTimeout(next, 0);
+  };
+  stop();
+  document.getElementById("year-label").textContent = year;
   document.getElementById("header").innerHTML =
     pageHeader("podium", t("nav.leaderboard"), t("lb.subtitle", { year }));
 

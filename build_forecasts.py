@@ -4,6 +4,7 @@ using the data and forecast() from final_project.py.
     python build_forecasts.py
 
 Writes data/latest.csv (each country's latest year: total, sources, population),
+data/years/<year>.csv (the same for every year since 1750, for the leaderboard's time slider),
 and the forecasts in two sizes, so pages only download what they need:
     data/summary.json      every country: name, history and total forecast (map, leaderboard)
     data/country/USA.json  one country in full, sources too (country page):
@@ -30,11 +31,28 @@ def save_latest(countries_df):
     print(f"Saved {len(rows)} countries to data/latest.csv")
 
 
+def save_years(countries_df):
+    """Every year since the data starts, one small file each: the leaderboard loads
+    only the year it shows."""
+    folder = Path("data/years")
+    folder.mkdir(exist_ok=True)
+    for old in folder.glob("*.csv"):
+        old.unlink()
+    cols = ["iso_code", "population", "co2"] + SOURCES
+    rows = countries_df[countries_df.co2.notna() & (countries_df.co2 > 0)]
+    for year, df in rows.groupby("year"):
+        df = df[cols].round({c: 3 for c in ["co2"] + SOURCES})
+        df["population"] = df.population.round().astype("Int64")      # whole people, no ".0"
+        df.to_csv(folder / f"{int(year)}.csv", index=False)
+    print(f"Saved {rows.year.nunique()} years to data/years/")
+
+
 def build():
     # Skip OWID's regions ("World", "Asia", ...): their codes start with OWID_
     real = co2[~co2.iso_code.str.startswith("OWID_")]
     Path("data").mkdir(exist_ok=True)
     save_latest(real)
+    save_years(real)
     countries = real[["iso_code", "country"]].drop_duplicates().values
 
     out = {}

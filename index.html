@@ -204,10 +204,16 @@ renderSidebar("Home");
     const iso = byName[e.target.value];
     if (iso) location.href = countryUrl(iso);
   });
-  document.getElementById("top-title").textContent = t("home.top", { year });
-  document.getElementById("top").innerHTML = [...latest].sort((a, b) => b.co2 - a.co2)
-    .slice(0, 10).map(d => `<a class="btn" href="${countryUrl(d.iso)}">${esc(d.name)} · ${fmt(d.co2, 0)} ${t("unit.mtShort")}</a>`)
-    .join("");
+  // The 10 biggest emitters in the slider's year (follows the time slider)
+  function showTop(y) {
+    document.getElementById("top-title").textContent = t("home.top", { year: y });
+    const top = latest.filter(d => valueIn[d.iso][y]).sort((a, b) => valueIn[b.iso][y] - valueIn[a.iso][y]).slice(0, 10);
+    document.getElementById("top").innerHTML = top.map(d => {
+      const v = valueIn[d.iso][y];
+      return `<a class="btn" href="${countryUrl(d.iso)}">${esc(d.name)} · ${fmt(v, v < 10 ? 1 : 0)} ${t("unit.mtShort")}</a>`;
+    }).join("");
+  }
+  showTop(shownYear);
 
   // ---------- 2D map (Plotly) ----------
   // Border lines: dark; thick around big countries, thin around small ones, so
@@ -308,6 +314,7 @@ renderSidebar("Home");
     document.getElementById("year-label").textContent = y;
     document.getElementById("fc-tag").hidden = y <= year;
     showWhy(y);
+    showTop(y);
     document.getElementById("map-caption").textContent =
       t("home.caption", { year: y }) + " " + t("home.slider", { year }) + " " + t("home.history") +
       (historyMode(y) && warYears.has(y) ? " " + t("home.war") : "");

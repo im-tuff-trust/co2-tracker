@@ -12,7 +12,8 @@ Live at **https://ourcarbonfootprint.vercel.app**
 
 ```
 final_project.py     the forecasting model (the original Colab project)
-build_forecasts.py   runs it for every country  -> data/summary.json, data/country/*.json, data/latest.csv
+build_forecasts.py   runs it for every country  -> data/summary.json, data/country/*.json, data/latest.csv,
+                                                    data/years/*.csv (every year, for the leaderboard)
 build_accuracy.py    tests it on the past        -> data/accuracy.json
 prepare_map_data.py  country outlines and dots   -> data/countries.geojson, data/small_countries.json
 prepare_history.py   borders of each year, 1750-2019, plus the war zones in wars.py
